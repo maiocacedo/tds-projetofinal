@@ -1,6 +1,7 @@
 package com.nossoteto.controller;
 
 import com.nossoteto.dto.PointHistoryItemDto;
+import com.nossoteto.dto.PointsSummaryDto;
 import com.nossoteto.dto.UserMeResponse;
 import com.nossoteto.dto.UserPointsResponse;
 import com.nossoteto.dto.UserProfileDto;
@@ -24,12 +25,14 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -56,10 +59,24 @@ class UserControllerTest {
         UserProfileDto profileDto = new UserProfileDto();
         profileDto.setBudget(new BigDecimal("1400.00"));
         profileDto.setHasPets(true);
+        profileDto.setIsSmoker(false);
         profileDto.setOrganizationLevel(4);
+        profileDto.setVisitorTolerance(3);
 
         UserMeResponse response = new UserMeResponse(
-                "user-1", "Alice", "alice@test.com", "house-1", true, "Solar", profileDto);
+                "user-1",
+                "Alice",
+                "alice@test.com",
+                "house-1",
+                true,
+                "Solar",
+                profileDto,
+                true,
+                List.of("ROLE_MANAGE_HOUSE", "ROLE_MANAGE_PROFILE"),
+                new PointsSummaryDto(45, 20),
+                3,
+                false
+        );
 
         when(userService.getCurrentUser("user-1")).thenReturn(response);
 
@@ -67,11 +84,48 @@ class UserControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value("user-1"))
                 .andExpect(jsonPath("$.name").value("Alice"))
+                .andExpect(jsonPath("$.email").value("alice@test.com"))
                 .andExpect(jsonPath("$.houseId").value("house-1"))
+                .andExpect(jsonPath("$.isHouseAdmin").value(true))
                 .andExpect(jsonPath("$.houseName").value("Solar"))
+                .andExpect(jsonPath("$.profileComplete").value(true))
+                .andExpect(jsonPath("$.permissions[0]").value("ROLE_MANAGE_HOUSE"))
+                .andExpect(jsonPath("$.permissions[1]").value("ROLE_MANAGE_PROFILE"))
+                .andExpect(jsonPath("$.points.total").value(45))
+                .andExpect(jsonPath("$.points.thisMonth").value(20))
+                .andExpect(jsonPath("$.residenceMonths").value(3))
+                .andExpect(jsonPath("$.pendingWelcome").value(false))
                 .andExpect(jsonPath("$.profile.budget").value(1400.00))
                 .andExpect(jsonPath("$.profile.hasPets").value(true))
                 .andExpect(jsonPath("$.profile.organizationLevel").value(4));
+    }
+
+    @Test
+    void getMeShouldSerializeNullResidenceMonthsAndIncompleteProfile() throws Exception {
+        UserMeResponse response = new UserMeResponse(
+                "user-2",
+                "Bob",
+                "bob@test.com",
+                null,
+                false,
+                null,
+                null,
+                false,
+                List.of("ROLE_MANAGE_PROFILE"),
+                new PointsSummaryDto(0, 0),
+                null,
+                false
+        );
+
+        when(userService.getCurrentUser("user-2")).thenReturn(response);
+
+        mockMvc.perform(get("/api/users/me").principal(auth("user-2")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isHouseAdmin").value(false))
+                .andExpect(jsonPath("$.profileComplete").value(false))
+                .andExpect(jsonPath("$.points.total").value(0))
+                .andExpect(jsonPath("$.points.thisMonth").value(0))
+                .andExpect(jsonPath("$.residenceMonths").value(nullValue()));
     }
 
     @Test
@@ -178,5 +232,28 @@ class UserControllerTest {
         mockMvc.perform(get("/api/users/me").principal(auth("user-1")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("resource conflict"));
+    }
+
+    // ---------- B5: boas-vindas ----------
+
+    @Test
+    void getMeShouldSerializePendingWelcome() throws Exception {
+        UserMeResponse response = new UserMeResponse(
+                "user-3", "Carol", "carol@test.com", "house-1", false, "Solar", null, false,
+                List.of("ROLE_MANAGE_PROFILE"), new PointsSummaryDto(0, 0), 0, true);
+
+        when(userService.getCurrentUser("user-3")).thenReturn(response);
+
+        mockMvc.perform(get("/api/users/me").principal(auth("user-3")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pendingWelcome").value(true));
+    }
+
+    @Test
+    void welcomeAckShouldReturn204AndDelegateToService() throws Exception {
+        mockMvc.perform(post("/api/users/me/welcome-ack").principal(auth("user-1")))
+                .andExpect(status().isNoContent());
+
+        verify(userService).acknowledgeWelcome("user-1");
     }
 }

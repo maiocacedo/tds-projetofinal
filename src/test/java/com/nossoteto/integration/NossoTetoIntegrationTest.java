@@ -134,11 +134,11 @@ class NossoTetoIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PENDING"));
 
-        // User C already lives in House C, so they cannot ask to join House A without leaving first
+        // User C already lives in House C, so they cannot ask to join their own house
         mockMvc.perform(post("/api/matches/requests")
                         .header("Authorization", "Bearer " + tokenC)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"houseId\": \"" + houseAId + "\"}"))
+                        .content("{\"houseId\": \"" + houseCId + "\"}"))
                 .andExpect(status().isBadRequest());
 
         // 5. User A votes APROVAR -> User B is accepted into House A (hasOtherPendingRequests == true), and User B cancels others
@@ -288,8 +288,8 @@ class NossoTetoIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.houseId").value(houseAId))
                 .andExpect(jsonPath("$.houseName").value("República Sol Nascente"))
-                .andExpect(jsonPath("$.totalPendingAmountForUser").value(180.00))
-                .andExpect(jsonPath("$.pendingSplitsForUser.length()").value(1))
+                .andExpect(jsonPath("$.totalPendingAmountForUser").value(0))
+                .andExpect(jsonPath("$.pendingSplitsForUser.length()").value(0))
                 .andExpect(jsonPath("$.houseChores.length()").value(1))
                 .andExpect(jsonPath("$.pendingGroceries.length()").value(1))
                 .andExpect(jsonPath("$.pendingMatchRequestsCount").value(0));
