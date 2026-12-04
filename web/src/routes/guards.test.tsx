@@ -96,7 +96,7 @@ describe('route guards', () => {
   it('authenticated morador on /cadastro goes to /inicio', async () => {
     seedSession({}, MOCK_MORADOR_ID);
     renderWithProviders(undefined, { route: '/cadastro' });
-    await expectPage('Início', '/inicio');
+    await expectPage(/olá,\s+\S+/i, '/inicio');
   });
 
   it('pendingWelcome sends any authenticated route to /bem-vindo, which stays reachable', async () => {
@@ -137,7 +137,7 @@ describe('route guards', () => {
 
   describe('landing and unknown routes send a logged-in user to the home of its state', () => {
     const cases: [string, string, Partial<UserMe>, string | RegExp, string][] = [
-      ['morador', MOCK_MORADOR_ID, {}, 'Início', '/inicio'],
+      ['morador', MOCK_MORADOR_ID, {}, /olá,\s+\S+/i, '/inicio'],
       ['candidato', 'user-ana', {}, 'Explorar', '/explorar'],
       ['pendingWelcome', MOCK_MORADOR_ID, { pendingWelcome: true }, /boas-vindas/i, '/bem-vindo'],
     ];
@@ -223,7 +223,7 @@ describe('route guards', () => {
   it('morador sees Início, Contas, Tarefas, Mercado and Casa tabs', async () => {
     seedSession({}, MOCK_MORADOR_ID);
     renderWithProviders(undefined, { route: '/inicio' });
-    await expectPage('Início', '/inicio');
+    await expectPage(/olá,\s+\S+/i, '/inicio');
 
     const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
     expect(
@@ -265,7 +265,7 @@ describe('route guards', () => {
     const user = userEvent.setup();
     seedSession({}, MOCK_MORADOR_ID);
     renderWithProviders(undefined, { route: '/inicio' });
-    await expectPage('Início', '/inicio');
+    await expectPage(/olá,\s+\S+/i, '/inicio');
 
     await user.click(screen.getByRole('button', { name: /menu da conta/i }));
     const menu = screen.getByRole('menu');
@@ -289,7 +289,7 @@ describe('route guards', () => {
       }),
     );
     renderWithProviders(undefined, { route: '/inicio' });
-    await expectPage('Início', '/inicio');
+    await expectPage(/olá,\s+\S+/i, '/inicio');
 
     await user.click(screen.getByRole('button', { name: /menu da conta/i }));
     const menu = screen.getByRole('menu');
