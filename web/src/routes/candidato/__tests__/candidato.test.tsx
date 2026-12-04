@@ -467,7 +467,7 @@ describe('BemVindoPage (/bem-vindo — RF06 + Celebration)', () => {
       screen.getByRole('button', { name: /cancelar outras solicitações e ir para a casa/i }),
     );
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /olá,\s+\S+/i })).toBeInTheDocument();
     expect(location()).toBe('/inicio');
     expect(getCandidateMockRequests()[0]?.status).toBe('CANCELLED');
     expect(db.users.find((u) => u.id === MOCK_MORADOR_ID)?.pendingWelcome).toBe(false);
@@ -502,7 +502,7 @@ describe('BemVindoPage (/bem-vindo — RF06 + Celebration)', () => {
       await screen.findByRole('button', { name: /manter outras abertas e ir para a casa/i }),
     );
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /olá,\s+\S+/i })).toBeInTheDocument();
     expect(location()).toBe('/inicio');
     expect(getCandidateMockRequests()[0]?.status).toBe('PENDING');
     expect(db.users.find((u) => u.id === MOCK_MORADOR_ID)?.pendingWelcome).toBe(false);
@@ -516,7 +516,7 @@ describe('BemVindoPage (/bem-vindo — RF06 + Celebration)', () => {
 
     await user.click(await screen.findByRole('button', { name: /ir para a casa/i }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /olá,\s+\S+/i })).toBeInTheDocument();
     expect(location()).toBe('/inicio');
     expect(db.users.find((u) => u.id === MOCK_MORADOR_ID)?.pendingWelcome).toBe(false);
   });
@@ -557,7 +557,7 @@ describe('CriarCasaPage (/casas/nova)', () => {
     // Envia formulário
     await user.click(screen.getByRole('button', { name: /^criar casa$/i }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /olá,\s+\S+/i })).toBeInTheDocument();
     expect(location()).toBe('/inicio');
 
     const created = db.houses.find((h) => h.name === 'República Girassol');

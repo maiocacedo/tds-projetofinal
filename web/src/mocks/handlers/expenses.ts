@@ -641,6 +641,13 @@ export function resetExpensesMocks(): void {
   seedAttachments();
 }
 
+/** Leitura somente-leitura das despesas da casa (usada pelo mock do dashboard). */
+export function getMockExpensesForHouse(houseId: string): Expense[] {
+  return mockExpenses
+    .filter((e) => e.houseId === houseId)
+    .map(toPublicExpense);
+}
+
 /** Igual ao `saveAttachmentToDisk` da API: aceita Base64 puro ou data URL. */
 function normalizeAttachmentBase64(raw: string): string {
   const trimmed = raw.trim();

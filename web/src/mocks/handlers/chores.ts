@@ -154,6 +154,23 @@ export function getChoresMockState(): Readonly<ChoresState> {
   return state;
 }
 
+/** Leitura somente-leitura das tarefas da casa no formato DTO (usada pelo mock do dashboard). */
+export function getMockChoresForHouse(houseId: string): Record<string, unknown>[] {
+  const house = db.houses.find((h) => h.id === houseId);
+  if (!house) return [];
+  const viewer = findMockUser(db.session.userId) ?? db.users[0];
+  if (!viewer) return [];
+  const ctx: HouseContext = {
+    user: viewer,
+    houseId,
+    memberIds: house.members.map((m) => m.id),
+    names: new Map(house.members.map((m) => [m.id, m.name])),
+  };
+  return state.chores
+    .filter((c) => c.houseId === houseId)
+    .map((c) => toResponse(ctx, c));
+}
+
 // ---------------------------------------------------------------------------
 // Auth e casa (core.ts não exporta `authenticate`)
 // ---------------------------------------------------------------------------

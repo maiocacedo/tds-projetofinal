@@ -118,6 +118,15 @@ export function resetGroceriesMocks(customItems?: MockGroceryRecord[]): void {
   nextSeq = 1;
 }
 
+/** Leitura somente-leitura dos itens não comprados da casa (usada pelo mock do dashboard). */
+export function getMockPendingGroceriesForHouse(houseId: string): GroceryResponse[] {
+  const house = db.houses.find((h) => h.id === houseId);
+  if (!house) return [];
+  return groceryStore
+    .filter((item) => item.houseId === houseId && !item.isPurchased)
+    .map((item) => toGroceryResponse(house, item));
+}
+
 function apiError(error: string, status: number) {
   return HttpResponse.json({ error }, { status });
 }
