@@ -31,10 +31,15 @@ function getStatusMeta(status: string): { label: string; tone: StatusTone } {
   return STATUS_META[status] ?? { label: status, tone: 'neutro' };
 }
 
+const HAS_OFFSET = /(Z|[+-]\d{2}:?\d{2})$/i;
+
+/** Timestamps da API (`createdAt`, `moveDeadline`) vêm em `LocalDateTime` UTC sem sufixo (`AppTime.nowUtc`). */
 function formatDateTime(iso: string): string {
-  const date = new Date(iso);
+  const trimmed = iso.trim();
+  const date = new Date(HAS_OFFSET.test(trimmed) ? trimmed : `${trimmed}Z`);
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleDateString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
     day: '2-digit',
     month: 'short',
     hour: '2-digit',

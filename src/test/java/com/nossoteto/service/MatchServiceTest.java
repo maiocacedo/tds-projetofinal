@@ -39,6 +39,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -161,7 +162,43 @@ class MatchServiceTest {
         assertEquals("house-1", response.getHouseId());
         assertEquals(MatchStatus.PENDING, response.getStatus());
         assertEquals(100, response.getCompatibilityScore());
-        assertNotNull(response.getCreatedAt());
+        assertEquals(FIXED_NOW_UTC, response.getCreatedAt());
+    }
+
+    @Test
+    void createMatchRequestShouldRecordCreatedAtInUtcEvenWhenClockHasLocalZone() {
+        Instant nearUtcMidnight = Instant.parse("2026-12-05T01:30:00Z");
+        MatchService saoPauloClockService = new MatchService(
+                matchRequestRepository,
+                matchVoteRepository,
+                houseRepository,
+                userRepository,
+                userProfileRepository,
+                houseAccessValidator,
+                compatibilityCalculator,
+                votingEvaluator,
+                residenceHistoryService,
+                pointService,
+                houseMembershipService,
+                userService,
+                Clock.fixed(nearUtcMidnight, ZoneId.of("America/Sao_Paulo"))
+        );
+
+        User candidate = named("candidate-1", "Carlos", null);
+        House house = openHouse("house-1", 1, VotingRule.UNANIMITY);
+
+        when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidate));
+        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house));
+        when(matchRequestRepository.existsByUserIdAndHouseIdAndStatusIn("candidate-1", "house-1", OPEN))
+                .thenReturn(false);
+        when(matchRequestRepository.save(any(MatchRequest.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CreateMatchRequestDto dto = new CreateMatchRequestDto();
+        dto.setHouseId("house-1");
+
+        MatchRequestResponse response = saoPauloClockService.createMatchRequest("candidate-1", dto);
+
+        assertEquals(LocalDateTime.of(2026, 12, 5, 1, 30), response.getCreatedAt());
     }
 
     @Test

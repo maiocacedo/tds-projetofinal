@@ -169,7 +169,7 @@ public class MatchService {
             matchRequest.setUserId(userId);
             matchRequest.setHouseId(houseId);
             matchRequest.setStatus(MatchStatus.PENDING);
-            matchRequest.setCreatedAt(LocalDateTime.now());
+            matchRequest.setCreatedAt(AppTime.nowUtc(clock));
 
             MatchRequest saved = matchRequestRepository.save(matchRequest);
             return buildMatchRequestResponse(saved, user, house);

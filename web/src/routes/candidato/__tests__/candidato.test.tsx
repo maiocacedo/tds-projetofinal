@@ -418,6 +418,8 @@ describe('SolicitacoesPage (/solicitacoes)', () => {
     expect(await screen.findByText('Em votação')).toBeInTheDocument();
     expect(screen.getByText('1 de 2 votos')).toBeInTheDocument();
     expect(screen.getByText('Aguardando mudança')).toBeInTheDocument();
+    // moveDeadline vem da API em UTC sem offset (18:00Z → 15:00 em Brasília).
+    expect(screen.getByText(/vaga reservada até.*15:00/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /confirmar mudança/i })).toHaveAttribute(
       'href',
       '/mudanca/req-mudanca',
@@ -434,6 +436,31 @@ describe('SolicitacoesPage (/solicitacoes)', () => {
     expect(
       getCandidateMockRequests().find((r) => r.id === 'req-pendente')?.status,
     ).toBe('WITHDRAWN');
+  });
+
+  it('interpreta createdAt sem sufixo como UTC e formata no fuso de São Paulo perto da meia-noite UTC', async () => {
+    seedSession();
+    seedCandidateMatchRequests([
+      {
+        id: 'req-meia-noite-utc',
+        userId: MOCK_CANDIDATO_ID,
+        houseId: HOUSE_JABUTICABA_ID,
+        houseName: 'República Jabuticaba',
+        status: 'PENDING',
+        createdAt: '2026-12-05T01:30:00',
+        votesCast: 0,
+        votersTotal: 2,
+        moveDeadline: null,
+      },
+    ]);
+
+    renderWithProviders(undefined, { route: '/solicitacoes' });
+
+    const sentBadge = await screen.findByText(/enviado em/i);
+    // 2026-12-05T01:30:00Z em America/Sao_Paulo (-03:00) é 04/12 às 22:30, não 05/12.
+    expect(sentBadge.textContent).toMatch(/04.*dez.*22:30/i);
+    expect(sentBadge.textContent).not.toMatch(/05/);
+    expect(sentBadge.textContent).not.toMatch(/01:30/);
   });
 });
 
@@ -570,5 +597,18 @@ describe('CriarCasaPage (/casas/nova)', () => {
     const ana = db.users.find((u) => u.id === MOCK_CANDIDATO_ID);
     expect(ana?.houseId).toBe(created?.id);
     expect(ana?.isHouseAdmin).toBe(true);
+  });
+
+  it('traduz mensagens reais da API para pedidos duplicados, mudança e remoção', () => {
+    expect(translateApiError('Match request already pending for this house')).toMatch(
+      /já enviou um pedido/i,
+    );
+    expect(translateApiError('user already belongs to this house')).toMatch(/já mora nesta casa/i);
+    expect(
+      translateApiError('User already belongs to a house; leave it before creating a new one'),
+    ).toMatch(/saia da casa atual/i);
+    expect(translateApiError('Match request is no longer pending')).toMatch(/não está mais aberta/i);
+    expect(translateApiError('request is not awaiting move')).toMatch(/reserva.*não está mais ativa/i);
+    expect(translateApiError('removal request is not open')).toMatch(/votação.*já foi encerrada/i);
   });
 });

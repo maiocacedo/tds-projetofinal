@@ -77,8 +77,8 @@ export const removalSchema = z.object({
   status: z.string(),
   createdAt: z.string(),
   /** Quem já votou, sem a direção do voto. */
-  voters: z.array(voterSummarySchema),
-  myVote: voteDirectionSchema.nullable(),
+  voters: z.array(voterSummarySchema).default([]),
+  myVote: voteDirectionSchema.nullable().default(null),
   votesCast: z.number(),
   votersTotal: z.number(),
 });
@@ -314,6 +314,7 @@ export function useUpdateHouseMutation(houseId: string) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.house(houseId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.houses }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(houseId) }),
       ]);
     },
   });
@@ -352,6 +353,7 @@ function useRemovalsInvalidation(houseId: string) {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.houseRemovals(houseId) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.house(houseId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(houseId) }),
     ]);
 }
 
@@ -387,6 +389,7 @@ function useHouseMatchesInvalidation(houseId: string) {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.houseMatches(houseId) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.house(houseId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(houseId) }),
     ]);
 }
 

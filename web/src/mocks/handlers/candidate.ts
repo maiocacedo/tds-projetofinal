@@ -118,7 +118,7 @@ export const handlers: HttpHandler[] = [
       return apiError('house is not accepting requests', 400);
     }
     if (user.houseId === house.id) {
-      return apiError('User already belongs to this house', 400);
+      return apiError('user already belongs to this house', 400);
     }
     const alreadyPending = matchRequests.some(
       (r) => r.userId === user.id && r.houseId === house.id && r.status === 'PENDING',
