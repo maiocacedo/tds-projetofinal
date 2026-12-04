@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 
 async function enableMocking(): Promise<void> {
-  if (!import.meta.env.DEV || import.meta.env.VITE_USE_MSW === 'false') return;
+  if (!import.meta.env.DEV || import.meta.env.VITE_USE_MSW !== 'true') return;
   // Import dinâmico: o MSW fica fora do bundle de produção.
   const { worker } = await import('./mocks/browser');
   await worker.start({ onUnhandledRequest: 'bypass' });

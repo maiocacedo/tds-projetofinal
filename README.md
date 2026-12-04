@@ -1,6 +1,6 @@
 # Nosso Teto — Gestão e Match de Moradias Compartilhadas
 
-API REST para quem divide moradia (repúblicas, apartamentos compartilhados). Ela ataca as duas principais fontes de atrito:
+Aplicação web (SPA React + API REST Spring Boot) para quem divide moradia (repúblicas, apartamentos compartilhados). Ela ataca as duas principais fontes de atrito:
 
 1. **Encontrar com quem morar.** Perfis detalhados, busca de casas com cálculo de compatibilidade, fluxo de *match* (pedido de entrada + votação dos moradores), reserva de mudança de 72 h e boas-vindas.
 2. **Organizar a casa.** Despesas com credor, confirmação de recebimento, recorrência mensal e divisões votadas, tarefas domésticas com frequência/reabertura/trocas/ordem da roda, lista de mercado colaborativa, pontuação positiva (ledger), histórico de moradia e mural (dashboard) da casa.
@@ -54,8 +54,10 @@ A lista completa de rotas, payloads, erros e matriz de permissões está em [`do
 | Banco de dados | MySQL 8, com migrations versionadas pelo **Flyway** (`V1`–`V13`) |
 | Persistência | Hibernate / JPA (`ddl-auto=validate`: o schema vem só das migrations) |
 | Autenticação | OAuth 2 (Password Flow + Refresh Token) com **JWT** HS256 |
-| Testes | JUnit 5, Mockito, MockMvc, spring-security-test, H2 (modo MySQL) |
-| Qualidade | JaCoCo (gate de 80% de linhas), Checkstyle (Google, modo aviso) |
+| Testes (API) | JUnit 5, Mockito, MockMvc, spring-security-test, H2 (modo MySQL) |
+| Qualidade (API) | JaCoCo (gate de 80% de linhas), Checkstyle (Google, modo aviso) |
+| Frontend (`web/`) | Node 22 LTS (`.nvmrc`), Vite 6, React 19, TypeScript 5, Tailwind CSS v4, Radix UI, React Router 7, TanStack Query v5, TanStack Table v8, React Hook Form + Zod |
+| Testes (Web) | Vitest, Testing Library, MSW (offline/testes) |
 | CI | GitHub Actions |
 | Testes de API | Postman (collection versionada no repositório) |
 
@@ -165,6 +167,7 @@ A matriz completa de permissões por endpoint está em [`docs/api-routes.md`](do
 
 - **JDK 17 ou superior** (`java -version`)
 - **Maven 3.9+** (`mvn -v`)
+- **Node.js 22 LTS** (`node -v`, versão fixada em [`.nvmrc`](.nvmrc)) — para rodar o frontend em `web/`
 - **MySQL 8** rodando em `localhost:3306`. O banco `nossoteto_db` é criado automaticamente.
 
 Não tem MySQL instalado? Suba um com Docker:
@@ -269,7 +272,44 @@ A API sobe em **http://localhost:8080**. Na primeira execução em um banco novo
 
 > Rodando pela IDE (IntelliJ/VS Code), confira se o *working directory* da configuração de execução é a raiz do projeto, senão o `.env` não é encontrado.
 
-### 4. Primeira requisição
+### 4. Rodar o frontend (demo completa)
+
+Com a API rodando em `http://localhost:8080`, abra **outro terminal** na raiz do projeto e suba o SPA React:
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Acesse a aplicação em **http://localhost:5173**.
+
+- O servidor de desenvolvimento do Vite faz proxy de `/api` e `/oauth` para `http://localhost:8080`, preservando o cookie `HttpOnly` de refresh (`Path=/oauth/token`) em mesma origem.
+- O **MSW fica desligado por padrão** no `npm run dev` (todas as telas falam com a API Spring Boot real) e nunca entra no bundle de produção (`npm run build`).
+- Para acessar a área de administração (`/admin/usuarios`), entre com o e-mail/senha configurados em `ADMIN_EMAIL` / `ADMIN_PASSWORD` no `.env`.
+
+#### Flags opcionais da demo
+
+| Flag | Onde definir | Padrão | Para que serve |
+|---|---|---|---|
+| `VITE_USE_MSW=true` | Terminal do frontend (`web/`) | *(desligado)* | Habilita o **modo offline com mocks MSW** no `vite dev`, permitindo navegar pelas telas sem subir a API nem o MySQL. |
+| `DEMO_PASSWORD_RESET=true` | `.env` ou ambiente da API (`app.auth.demo-password-reset`) | `false` | Devolve `demoToken` em `POST /api/auth/password-reset` para demonstrar o fluxo completo de "Esqueci minha senha" localmente sem servidor SMTP. ⚠️ **Somente para demo local**; manter `false` fora da demo. |
+
+Exemplos para ligar o modo offline com mocks (sem API):
+
+```powershell
+# Windows (PowerShell)
+cd web
+$env:VITE_USE_MSW="true"; npm run dev
+```
+
+```bash
+# Linux / macOS / Git Bash
+cd web
+VITE_USE_MSW=true npm run dev
+```
+
+### 5. Primeira requisição direta na API (opcional)
 
 ```bash
 # 1. Cadastrar um usuário (senha com 8+ caracteres)
@@ -311,6 +351,16 @@ Para rodar uma classe específica:
 mvn test -Dtest=RefreshTokenServiceTest
 ```
 
+No frontend (`web/`):
+
+```bash
+cd web
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
 **CI:** o workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda `mvn -B verify` com JDK 17 em todo push para `main` e em todo pull request, e publica os relatórios de cobertura e Checkstyle como artifacts. A branch `main` é protegida: só aceita merge com o check `build` verde.
 
 ---
@@ -349,9 +399,18 @@ npx newman run NossoTeto.postman_collection.json --env-var "adminPassword=<sua s
 .
 ├── .github/workflows/ci.yml          # pipeline de CI
 ├── .env.example                      # modelo das variáveis (copie para .env)
+├── .nvmrc                            # versão do Node.js (22)
 ├── NossoTeto.postman_collection.json # collection do Postman
 ├── docs/                             # requisitos, rotas, schema, segurança, specs e planos
 ├── pom.xml
+├── web/                              # frontend SPA (Vite + React + TypeScript + Tailwind v4)
+│   ├── vite.config.ts                # proxy /api e /oauth → http://localhost:8080
+│   └── src/
+│       ├── api/                      # clientes HTTP, schemas Zod, hooks TanStack Query e erros pt-BR
+│       ├── auth/                     # apiClient (token em memória + refresh single-flight) e SessionContext
+│       ├── components/               # design system OKLCH + motion
+│       ├── mocks/                    # handlers MSW (somente testes e VITE_USE_MSW=true)
+│       └── routes/                   # telas público, acesso, candidato, morador e admin
 └── src
     ├── main
     │   ├── java/com/nossoteto

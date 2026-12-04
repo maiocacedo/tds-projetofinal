@@ -14,10 +14,15 @@ import { useSession } from '../../auth/SessionContext';
 import { Alert, Avatar, StatusChip, useToast } from '../../components';
 import { FichaForm } from './FichaForm';
 
+const HAS_OFFSET = /(Z|[+-]\d{2}:?\d{2})$/i;
+
+/** `createdAt` vem da API em `LocalDateTime` UTC sem sufixo (`AppTime.nowUtc`). */
 function formatPointDate(iso: string): string {
-  const parsed = new Date(iso);
+  const trimmed = iso.trim();
+  const parsed = new Date(HAS_OFFSET.test(trimmed) ? trimmed : `${trimmed}Z`);
   if (Number.isNaN(parsed.getTime())) return iso;
   return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
     day: '2-digit',
     month: 'short',
     year: 'numeric',

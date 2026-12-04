@@ -13,6 +13,7 @@ import {
 } from '../../../mocks/db';
 import {
   resetProfileMocks,
+  seedPointsHistory,
   setDemoPasswordResetEnabled,
 } from '../../../mocks/handlers/profile';
 import { server } from '../../../mocks/server';
@@ -414,5 +415,60 @@ describe('F4 — Acesso, Onboarding e Perfil', () => {
         expect(screen.getByText(expected)).toBeInTheDocument();
       },
     );
+
+    it('interpreta createdAt sem sufixo como UTC e formata em America/Sao_Paulo', async () => {
+      seedSession({}, MOCK_MORADOR_ID);
+      seedPointsHistory(MOCK_MORADOR_ID, [
+        {
+          id: 'pts-utc-midnight',
+          reason: 'CHORE_ON_TIME',
+          amount: 20,
+          createdAt: '2026-12-05T01:30:00',
+          description: 'Registro após meia-noite UTC',
+        },
+        {
+          id: 'pts-explicit-offset',
+          reason: 'EXPENSE_ON_TIME',
+          amount: 10,
+          createdAt: '2026-12-05T01:30:00-03:00',
+          description: 'Registro com offset explícito',
+        },
+        {
+          id: 'pts-invalid-date',
+          reason: 'GROCERY_BOUGHT',
+          amount: 5,
+          createdAt: 'data-invalida',
+          description: 'Registro com data inválida',
+        },
+      ]);
+
+      renderWithProviders(undefined, { route: '/perfil' });
+
+      await screen.findByText('Registro após meia-noite UTC');
+
+      const utcItem = screen
+        .getByText('Registro após meia-noite UTC')
+        .closest('li');
+      expect(utcItem).not.toBeNull();
+      // 2026-12-05T01:30:00 UTC → 2026-12-04 22:30 em America/Sao_Paulo (dia 04, não 05).
+      expect(
+        within(utcItem!).getByText(/04 de dez\. de 2026/i),
+      ).toBeInTheDocument();
+      expect(within(utcItem!).queryByText(/05 de dez\. de 2026/i)).toBeNull();
+
+      const offsetItem = screen
+        .getByText('Registro com offset explícito')
+        .closest('li');
+      expect(offsetItem).not.toBeNull();
+      expect(
+        within(offsetItem!).getByText(/05 de dez\. de 2026/i),
+      ).toBeInTheDocument();
+
+      const invalidItem = screen
+        .getByText('Registro com data inválida')
+        .closest('li');
+      expect(invalidItem).not.toBeNull();
+      expect(within(invalidItem!).getByText('data-invalida')).toBeInTheDocument();
+    });
   });
 });
