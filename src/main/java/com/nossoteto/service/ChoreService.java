@@ -11,6 +11,7 @@ import com.nossoteto.exception.ResourceNotFoundException;
 import com.nossoteto.model.Chore;
 import com.nossoteto.model.ChoreSwap;
 import com.nossoteto.model.House;
+import com.nossoteto.model.ResidenceHistory;
 import com.nossoteto.model.User;
 import com.nossoteto.model.enums.ChoreFrequency;
 import com.nossoteto.model.enums.ChoreStatus;
@@ -21,6 +22,7 @@ import com.nossoteto.model.enums.PointSourceType;
 import com.nossoteto.repository.ChoreRepository;
 import com.nossoteto.repository.ChoreSwapRepository;
 import com.nossoteto.repository.HouseRepository;
+import com.nossoteto.repository.ResidenceHistoryRepository;
 import com.nossoteto.repository.UserRepository;
 import com.nossoteto.util.AppTime;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -29,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.IsoFields;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -57,15 +60,11 @@ public class ChoreService {
     static final String INVALID_SWAP = "invalid chore swap";
     static final String ONLY_TARGET_CAN_ANSWER = "only the target resident can answer the swap";
 
-    /** Residents in the order a fresh rotation uses: who joined first, then id to break ties. */
-    private static final Comparator<User> JOIN_ORDER = Comparator
-            .comparing(User::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
-            .thenComparing(User::getId);
-
     private final ChoreRepository choreRepository;
     private final ChoreSwapRepository choreSwapRepository;
     private final UserRepository userRepository;
     private final HouseRepository houseRepository;
+    private final ResidenceHistoryRepository residenceHistoryRepository;
     private final HouseAccessValidator houseAccessValidator;
     private final PointService pointService;
     private final Clock clock;
@@ -75,6 +74,7 @@ public class ChoreService {
             ChoreSwapRepository choreSwapRepository,
             UserRepository userRepository,
             HouseRepository houseRepository,
+            ResidenceHistoryRepository residenceHistoryRepository,
             HouseAccessValidator houseAccessValidator,
             PointService pointService,
             Clock clock) {
@@ -82,6 +82,7 @@ public class ChoreService {
         this.choreSwapRepository = choreSwapRepository;
         this.userRepository = userRepository;
         this.houseRepository = houseRepository;
+        this.residenceHistoryRepository = residenceHistoryRepository;
         this.houseAccessValidator = houseAccessValidator;
         this.pointService = pointService;
         this.clock = clock;
@@ -165,7 +166,7 @@ public class ChoreService {
         if (completions >= required) {
             chore.setStatus(ChoreStatus.COMPLETED);
         }
-        return toResponse(choreRepository.save(chore), members, pendingSwapsOfHouse(houseId));
+        return toResponse(choreRepository.save(chore), members, activePendingSwapsOfHouse(houseId, members));
     }
 
     @Transactional
@@ -188,7 +189,7 @@ public class ChoreService {
             chore.setStatus(Boolean.TRUE.equals(chore.getDelayedThisCycle())
                     ? ChoreStatus.DELAYED : ChoreStatus.PENDING);
         }
-        return toResponse(choreRepository.save(chore), members, pendingSwapsOfHouse(houseId));
+        return toResponse(choreRepository.save(chore), members, activePendingSwapsOfHouse(houseId, members));
     }
 
     /**
@@ -213,7 +214,7 @@ public class ChoreService {
         chore.setCompletionsThisCycle(Math.max(0, required(chore) - 1));
         chore.setReopenedById(userId);
         chore.setReopenedAt(AppTime.nowUtc(clock));
-        return toResponse(choreRepository.save(chore), members, pendingSwapsOfHouse(houseId));
+        return toResponse(choreRepository.save(chore), members, activePendingSwapsOfHouse(houseId, members));
     }
 
     // ------------------------------------------------------------------ rotation order
@@ -226,7 +227,7 @@ public class ChoreService {
 
         requireExactMembers(request == null ? null : request.getOrder(), members);
         chore.assignRotationOrderIds(List.copyOf(request.getOrder()));
-        return toResponse(choreRepository.save(chore), members, pendingSwapsOfHouse(houseId));
+        return toResponse(choreRepository.save(chore), members, activePendingSwapsOfHouse(houseId, members));
     }
 
     // ------------------------------------------------------------------ swaps
@@ -234,10 +235,11 @@ public class ChoreService {
     @Transactional(readOnly = true)
     public List<ChoreSwapDto> listPendingSwaps(String userId, String houseId) {
         houseAccessValidator.requireHouseMember(userId, houseId);
-        List<ChoreSwap> swaps = pendingSwapsOfHouse(houseId);
+        HouseMembers members = currentMembers(houseId);
+        List<ChoreSwap> swaps = activePendingSwapsOfHouse(houseId, members);
         Map<String, Chore> chores = choreRepository.findByHouseId(houseId).stream()
                 .collect(Collectors.toMap(Chore::getId, c -> c));
-        Map<String, String> names = namesFor(currentMembers(houseId), swapUserIds(swaps));
+        Map<String, String> names = namesFor(members, swapUserIds(swaps));
         return swaps.stream().map(s -> toSwapDto(s, chores, names)).toList();
     }
 
@@ -262,8 +264,8 @@ public class ChoreService {
                 || !members.contains(targetUserId)
                 || hasActiveTemporaryAssignee(requesterChore, members)
                 || hasActiveTemporaryAssignee(targetChore, members)
-                || !choreSwapRepository.findByStatusInvolvingChore(ChoreSwapStatus.PENDING, requesterChore.getId()).isEmpty()
-                || !choreSwapRepository.findByStatusInvolvingChore(ChoreSwapStatus.PENDING, targetChore.getId()).isEmpty()) {
+                || hasActivePendingSwap(requesterChore.getId(), members)
+                || hasActivePendingSwap(targetChore.getId(), members)) {
             throw new BusinessRuleException(INVALID_SWAP);
         }
 
@@ -511,14 +513,56 @@ public class ChoreService {
         return chore;
     }
 
+    /**
+     * Residents in the order a fresh rotation uses: active {@code residence_history.joined_at ASC},
+     * with deterministic tie-breaking by {@code user.id ASC} (including residents without history).
+     */
     private HouseMembers currentMembers(String houseId) {
         List<User> sorted = new ArrayList<>(userRepository.findByHouseIdOrderByIdAsc(houseId));
-        sorted.sort(JOIN_ORDER);
+        Map<String, LocalDateTime> joinedAtByUserId = new HashMap<>();
+        for (ResidenceHistory entry : residenceHistoryRepository.findByHouseIdAndLeftAtIsNull(houseId)) {
+            if (entry.getUserId() != null && entry.getJoinedAt() != null) {
+                joinedAtByUserId.merge(entry.getUserId(), entry.getJoinedAt(),
+                        (a, b) -> a.isBefore(b) ? a : b);
+            }
+        }
+        sorted.sort(Comparator
+                .comparing((User u) -> joinedAtByUserId.get(u.getId()),
+                        Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(User::getId));
         return new HouseMembers(sorted);
     }
 
-    private List<ChoreSwap> pendingSwapsOfHouse(String houseId) {
-        return choreSwapRepository.findByHouseIdAndStatusOrderByCreatedAtAsc(houseId, ChoreSwapStatus.PENDING);
+    private List<ChoreSwap> activePendingSwapsOfHouse(String houseId, HouseMembers members) {
+        return choreSwapRepository.findByHouseIdAndStatusOrderByCreatedAtAsc(houseId, ChoreSwapStatus.PENDING).stream()
+                .filter(s -> !isStalePendingSwap(s, members))
+                .toList();
+    }
+
+    private boolean hasActivePendingSwap(String choreId, HouseMembers members) {
+        List<ChoreSwap> pending = choreSwapRepository.findByStatusInvolvingChore(ChoreSwapStatus.PENDING, choreId);
+        if (pending.isEmpty()) {
+            return false;
+        }
+        List<ChoreSwap> stale = new ArrayList<>();
+        boolean hasActive = false;
+        for (ChoreSwap swap : pending) {
+            if (isStalePendingSwap(swap, members)) {
+                swap.setStatus(ChoreSwapStatus.CANCELLED);
+                stale.add(swap);
+            } else {
+                hasActive = true;
+            }
+        }
+        if (!stale.isEmpty()) {
+            choreSwapRepository.saveAll(stale);
+        }
+        return hasActive;
+    }
+
+    private static boolean isStalePendingSwap(ChoreSwap swap, HouseMembers members) {
+        return (swap.getRequesterId() != null && !members.contains(swap.getRequesterId()))
+                || (swap.getTargetUserId() != null && !members.contains(swap.getTargetUserId()));
     }
 
     private static int required(Chore chore) {
@@ -539,7 +583,7 @@ public class ChoreService {
     }
 
     private List<ChoreResponse> toResponses(String houseId, List<Chore> chores, HouseMembers members) {
-        List<ChoreSwap> swaps = chores.isEmpty() ? List.of() : pendingSwapsOfHouse(houseId);
+        List<ChoreSwap> swaps = chores.isEmpty() ? List.of() : activePendingSwapsOfHouse(houseId, members);
         Set<String> referenced = new HashSet<>(swapUserIds(swaps));
         chores.forEach(c -> referenced.addAll(choreUserIds(c)));
         Map<String, String> names = namesFor(members, referenced);

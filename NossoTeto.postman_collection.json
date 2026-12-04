@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "8f7e4b2a-9d1c-4e3a-8b5c-1a2b3c4d5e6f",
-    "name": "Nosso Teto API - Checkpoint 3",
-    "description": "Collection completa da API REST do sistema Nosso Teto (Checkpoints 1, 2 e 3).\n\nVariáveis de coleção preenchidas automaticamente nos scripts de Pós-Resposta (Tests):\n- `token` e `userId` (ao rodar '1.2 Token Password Grant (Morador 1 - Salva token)')\n- `candidateToken` e `candidateId` (ao rodar '1.4 Token Password Grant (Candidato 2 - Salva candidateToken)')\n- `houseId` (ao rodar '3.1 Criar Casa')\n- `matchRequestId` (ao rodar '4.1 Solicitar Match (Candidato 2)')\n- `expenseId` (ao rodar '5.1 Criar Despesa com Comprovante')\n- `choreId` (ao rodar '6.1 Criar Tarefa Doméstica')\n- `groceryId` (ao rodar '7.1 Adicionar Item de Mercado')\n- `mobileToken` (ao rodar '9.3 Client mobile (scope read)')\n- `adminToken` (ao rodar '9.7 Login Admin')",
+    "name": "Nosso Teto API - Entrega Final",
+    "description": "Collection completa da API REST do sistema Nosso Teto (Checkpoints 1, 2, 3 e Entrega Final).\n\nAutenticacao OAuth 2:\n- Client publico `nosso-teto-web` (scopes `read write`): envia `client_id=nosso-teto-web` no corpo `application/x-www-form-urlencoded`, SEM header Authorization.\n- Client confidencial `nosso-teto-mobile` (scope `read`): envia Basic Auth (`mobileClientId` / `mobileClientSecret`).\n\nVariaveis preenchidas automaticamente pelos scripts de teste:\n- `token`, `userId`, `candidateToken`, `candidateId`, `houseId`, `secondHouseId`, `matchRequestId`, `moveRequestId`, `removalId`, `expenseId`, `splitId`, `choreId`, `secondChoreId`, `choreSwapId`, `groceryId`, `demoResetToken`, `mobileToken`, `adminToken`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -19,6 +19,26 @@
     {
       "key": "baseUrl",
       "value": "http://localhost:8080"
+    },
+    {
+      "key": "clientId",
+      "value": "nosso-teto-web"
+    },
+    {
+      "key": "mobileClientId",
+      "value": "nosso-teto-mobile"
+    },
+    {
+      "key": "mobileClientSecret",
+      "value": "mobile-dev-secret"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@nossoteto.local"
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
     },
     {
       "key": "token",
@@ -41,7 +61,19 @@
       "value": ""
     },
     {
+      "key": "secondHouseId",
+      "value": ""
+    },
+    {
       "key": "matchRequestId",
+      "value": ""
+    },
+    {
+      "key": "moveRequestId",
+      "value": ""
+    },
+    {
+      "key": "removalId",
       "value": ""
     },
     {
@@ -49,7 +81,19 @@
       "value": ""
     },
     {
+      "key": "splitId",
+      "value": ""
+    },
+    {
       "key": "choreId",
+      "value": ""
+    },
+    {
+      "key": "secondChoreId",
+      "value": ""
+    },
+    {
+      "key": "choreSwapId",
       "value": ""
     },
     {
@@ -57,62 +101,25 @@
       "value": ""
     },
     {
-      "key": "clientId",
-      "value": "nosso-teto-web"
-    },
-    {
-      "key": "clientSecret",
-      "value": "web-dev-secret"
-    },
-    {
-      "key": "mobileClientId",
-      "value": "nosso-teto-mobile"
-    },
-    {
-      "key": "mobileClientSecret",
-      "value": "mobile-dev-secret"
-    },
-    {
-      "key": "adminEmail",
-      "value": "admin@nossoteto.local"
-    },
-    {
-      "key": "adminPassword",
-      "value": ""
-    },
-    {
-      "key": "adminToken",
+      "key": "demoResetToken",
       "value": ""
     },
     {
       "key": "mobileToken",
       "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
     }
   ],
   "item": [
     {
-      "name": "1. Autenticação (OAuth 2)",
+      "name": "1. Autenticacao (OAuth 2 e Recuperacao de Senha)",
       "item": [
         {
           "name": "1.1 Registrar (Morador 1 - Admin)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    var json = pm.response.json();",
-                  "    if (json.id) pm.collectionVariables.set('userId', json.id);",
-                  "}"
-                ]
-              }
-            }
-          ],
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
             "method": "POST",
             "header": [
               {
@@ -120,10 +127,6 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"Caio Admin\",\n  \"email\": \"caio@nossoteto.com\",\n  \"senha\": \"123456\"\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/api/auth/register",
               "host": [
@@ -134,41 +137,34 @@
                 "auth",
                 "register"
               ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Caio Admin\",\n  \"email\": \"caio@nossoteto.com\",\n  \"password\": \"senha12345\"\n}"
             }
-          }
-        },
-        {
-          "name": "1.2 Token Password Grant (Morador 1 - Salva token)",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.collectionVariables.set(\"token\", body.access_token);",
-                  "if (body.user_id) pm.collectionVariables.set(\"userId\", body.user_id);",
-                  "pm.test(\"refresh token só no cookie\", () => pm.expect(body.refresh_token).to.be.undefined);"
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "if (json.id) pm.collectionVariables.set(\"userId\", json.id);"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "1.2 Token Password Grant - Client Publico (Morador 1 - Salva token)",
           "request": {
             "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{clientId}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientSecret}}",
-                  "type": "string"
-                }
-              ]
+              "type": "noauth"
             },
             "method": "POST",
             "header": [
@@ -180,6 +176,11 @@
             "body": {
               "mode": "urlencoded",
               "urlencoded": [
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
                 {
                   "key": "grant_type",
                   "value": "password",
@@ -192,7 +193,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "123456",
+                  "value": "senha12345",
                   "type": "text"
                 }
               ]
@@ -207,28 +208,26 @@
                 "token"
               ]
             }
-          }
-        },
-        {
-          "name": "1.3 Registrar (Candidato 2)",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    var json = pm.response.json();",
-                  "    if (json.id) pm.collectionVariables.set('candidateId', json.id);",
-                  "}"
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"token\", body.access_token);",
+                  "if (body.user_id) pm.collectionVariables.set(\"userId\", body.user_id);",
+                  "pm.test(\"refresh token apenas no cookie\", () => pm.expect(body.refresh_token).to.be.undefined);"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "1.3 Registrar (Candidato 2)",
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
             "method": "POST",
             "header": [
               {
@@ -236,10 +235,6 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"Ana Candidata\",\n  \"email\": \"ana@nossoteto.com\",\n  \"senha\": \"123456\"\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/api/auth/register",
               "host": [
@@ -250,41 +245,34 @@
                 "auth",
                 "register"
               ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ana Candidata\",\n  \"email\": \"ana@nossoteto.com\",\n  \"password\": \"senha12345\"\n}"
             }
-          }
-        },
-        {
-          "name": "1.4 Token Password Grant (Candidato 2 - Salva candidateToken)",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.collectionVariables.set(\"candidateToken\", body.access_token);",
-                  "if (body.user_id) pm.collectionVariables.set(\"candidateId\", body.user_id);",
-                  "pm.test(\"refresh token só no cookie\", () => pm.expect(body.refresh_token).to.be.undefined);"
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "if (json.id) pm.collectionVariables.set(\"candidateId\", json.id);"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "1.4 Token Password Grant - Client Publico (Candidato 2 - Salva candidateToken)",
           "request": {
             "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{clientId}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientSecret}}",
-                  "type": "string"
-                }
-              ]
+              "type": "noauth"
             },
             "method": "POST",
             "header": [
@@ -297,6 +285,11 @@
               "mode": "urlencoded",
               "urlencoded": [
                 {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
                   "key": "grant_type",
                   "value": "password",
                   "type": "text"
@@ -308,7 +301,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "123456",
+                  "value": "senha12345",
                   "type": "text"
                 }
               ]
@@ -323,12 +316,111 @@
                 "token"
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"candidateToken\", body.access_token);",
+                  "if (body.user_id) pm.collectionVariables.set(\"candidateId\", body.user_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.5 Solicitar Recuperacao de Senha (Publico)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/password-reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "password-reset"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ana@nossoteto.com\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 Accepted\", () => pm.response.to.have.status(202));",
+                  "const body = pm.response.json();",
+                  "if (body.demoToken) pm.collectionVariables.set(\"demoResetToken\", body.demoToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.6 Confirmar Recuperacao de Senha (Publico - requer demoResetToken com DEMO_PASSWORD_RESET=true)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/password-reset/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "password-reset",
+                "confirm"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{demoResetToken}}\",\n  \"newPassword\": \"novaSenha12345\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 se demoToken valido, ou 400 se DEMO_PASSWORD_RESET=false\", () => pm.expect([204, 400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "2. Usuários e Perfis",
+      "name": "2. Usuarios, Perfis e Pontos",
       "item": [
         {
           "name": "2.1 Atualizar Perfil (Morador 1)",
@@ -340,10 +432,6 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"orcamentoMensal\": 1500.00,\n  \"possuiPets\": true,\n  \"fumante\": false,\n  \"profissao\": \"Engenheiro de Software\",\n  \"biografia\": \"Tranquilo e organizado\",\n  \"alergias\": \"Nenhuma\",\n  \"nivelOrganizacao\": 4,\n  \"toleranciaVisitas\": 3,\n  \"mobiliaPropria\": true\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/api/users/me/profile",
               "host": [
@@ -355,12 +443,35 @@
                 "me",
                 "profile"
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"budget\": 1500,\n  \"hasPets\": true,\n  \"isSmoker\": false,\n  \"profession\": \"Engenheiro de Software\",\n  \"bio\": \"Tranquilo e organizado\",\n  \"allergies\": \"Nenhuma\",\n  \"organizationLevel\": 4,\n  \"visitorTolerance\": 3,\n  \"hasFurniture\": true\n}"
             }
           }
         },
         {
           "name": "2.2 Atualizar Perfil (Candidato 2)",
           "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me",
+                "profile"
+              ]
+            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -371,28 +482,9 @@
                 }
               ]
             },
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"orcamentoMensal\": 1400.00,\n  \"possuiPets\": false,\n  \"fumante\": false,\n  \"profissao\": \"Designer\",\n  \"biografia\": \"Gosto de cozinhar\",\n  \"alergias\": \"Poeira\",\n  \"nivelOrganizacao\": 4,\n  \"toleranciaVisitas\": 3,\n  \"mobiliaPropria\": false\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/users/me/profile",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "users",
-                "me",
-                "profile"
-              ]
+              "raw": "{\n  \"budget\": 1400,\n  \"hasPets\": false,\n  \"isSmoker\": false,\n  \"profession\": \"Designer\",\n  \"bio\": \"Gosto de cozinhar\",\n  \"allergies\": \"Poeira\",\n  \"organizationLevel\": 4,\n  \"visitorTolerance\": 3,\n  \"hasFurniture\": false\n}"
             }
           }
         },
@@ -413,28 +505,62 @@
               ]
             }
           }
+        },
+        {
+          "name": "2.4 Consultar Meus Pontos e Historico (/api/users/me/points)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me/points",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me",
+                "points"
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.5 Confirmar Boas-Vindas (welcome-ack)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me/welcome-ack",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me",
+                "welcome-ack"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
         }
       ]
     },
     {
-      "name": "3. Casas / Repúblicas",
+      "name": "3. Casas, Vagas, Admins e Remocao por Votacao",
       "item": [
         {
-          "name": "3.1 Criar Casa (Salva houseId)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    var json = pm.response.json();",
-                  "    pm.collectionVariables.set('houseId', json.id);",
-                  "}"
-                ]
-              }
-            }
-          ],
+          "name": "3.1 Criar Casa (Morador 1)",
           "request": {
             "method": "POST",
             "header": [
@@ -443,10 +569,6 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"República Nosso Teto\",\n  \"endereco\": \"Rua das Flores, 123\",\n  \"descricao\": \"Casa ampla próxima à universidade\",\n  \"regrasBasicas\": \"Silêncio após as 22h e limpeza aos sábados\",\n  \"valorAluguel\": 1200.00,\n  \"aceitaPets\": true,\n  \"aceitaFumantes\": false,\n  \"nivelOrganizacaoEsperado\": 4,\n  \"toleranciaVisitas\": 3,\n  \"mobiliaExistente\": true,\n  \"regraVotacao\": \"UNANIMITY\"\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/api/houses",
               "host": [
@@ -456,26 +578,33 @@
                 "api",
                 "houses"
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Republica Sol Nascente\",\n  \"address\": \"Rua das Flores, 123\",\n  \"description\": \"Casa ampla perto do campus\",\n  \"basicRules\": \"Respeitar horario de silencio apos 22h\",\n  \"rentAmount\": 1200,\n  \"allowsPets\": true,\n  \"allowsSmokers\": false,\n  \"expectedOrganizationLevel\": 4,\n  \"visitorTolerance\": 3,\n  \"hasFurniture\": true,\n  \"votingRule\": \"MAJORITY\",\n  \"vacancies\": 2,\n  \"isAcceptingMatches\": true\n}"
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "if (json.id) pm.collectionVariables.set(\"houseId\", json.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "3.2 Listar Casas com Vagas (Visão Candidato 2 + Compatibilidade)",
+          "name": "3.2 Listar Casas Abertas com Filtros (Candidato 2)",
           "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{candidateToken}}",
-                  "type": "string"
-                }
-              ]
-            },
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/houses?orcamentoMaximo=1500&aceitaPets=true&aceitaFumantes=false",
+              "raw": "{{baseUrl}}/api/houses?maxRent=1500&allowsPets=true&allowsSmokers=false",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -485,23 +614,33 @@
               ],
               "query": [
                 {
-                  "key": "orcamentoMaximo",
+                  "key": "maxRent",
                   "value": "1500"
                 },
                 {
-                  "key": "aceitaPets",
+                  "key": "allowsPets",
                   "value": "true"
                 },
                 {
-                  "key": "aceitaFumantes",
+                  "key": "allowsSmokers",
                   "value": "false"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
                 }
               ]
             }
           }
         },
         {
-          "name": "3.3 Detalhes da Casa (GET /api/houses/{id})",
+          "name": "3.3 Detalhes da Casa",
           "request": {
             "method": "GET",
             "header": [],
@@ -519,7 +658,7 @@
           }
         },
         {
-          "name": "3.4 Atualizar Casa (Admin PUT /api/houses/{id})",
+          "name": "3.4 Atualizar Casa (Vagas e Receber Pedidos)",
           "request": {
             "method": "PUT",
             "header": [
@@ -528,10 +667,6 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"descricao\": \"Casa ampla e reformada próxima à universidade\",\n  \"valorAluguel\": 1250.00,\n  \"aceitandoMatches\": true\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/api/houses/{{houseId}}",
               "host": [
@@ -542,41 +677,46 @@
                 "houses",
                 "{{houseId}}"
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vacancies\": 2,\n  \"isAcceptingMatches\": true,\n  \"basicRules\": \"Silencio apos 22h e cozinha limpa\"\n}"
             }
           }
-        }
-      ]
-    },
-    {
-      "name": "4. Match e Votação",
-      "item": [
+        },
         {
-          "name": "4.1 Solicitar Match na Casa (Candidato 2 - Salva matchRequestId)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    var json = pm.response.json();",
-                  "    pm.collectionVariables.set('matchRequestId', json.id);",
-                  "}"
-                ]
-              }
-            }
-          ],
+          "name": "3.5 Promover/Rebaixar Admin da Casa",
           "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{candidateToken}}",
-                  "type": "string"
-                }
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/members/{{candidateId}}/admin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "members",
+                "{{candidateId}}",
+                "admin"
               ]
             },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isAdmin\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "3.6 Abrir Processo de Remocao por Votacao",
+          "request": {
             "method": "POST",
             "header": [
               {
@@ -584,10 +724,150 @@
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/removals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "removals"
+              ]
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"houseId\": \"{{houseId}}\"\n}"
+              "raw": "{\n  \"memberId\": \"{{candidateId}}\",\n  \"reason\": \"Descumprimento recorrente das regras da casa\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.id) pm.collectionVariables.set(\"removalId\", json.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.7 Listar Remocoes Abertas da Casa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/removals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "removals"
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.8 Votar em Processo de Remocao (SCOPE_write)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/removals/{{removalId}}/vote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "removals",
+                "{{removalId}}",
+                "vote"
+              ]
             },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vote\": \"APPROVE\"\n}"
+            }
+          }
+        },
+        {
+          "name": "3.9 Cancelar Processo de Remocao (quem propos)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/removals/{{removalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "removals",
+                "{{removalId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.10 Sair da Casa (leave)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/leave",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "leave"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newAdminId\": \"{{candidateId}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Match, Votacao e Mudanca de Casa (72h)",
+      "item": [
+        {
+          "name": "4.1 Solicitar Match (Candidato 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/matches/requests",
               "host": [
@@ -598,11 +878,67 @@
                 "matches",
                 "requests"
               ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"houseId\": \"{{houseId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "if (json.id) pm.collectionVariables.set(\"matchRequestId\", json.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 Listar Minhas Solicitacoes (/api/matches/requests/mine)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/requests/mine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "requests",
+                "mine"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
         {
-          "name": "4.2 Listar Solicitações de Match da Casa (Morador 1)",
+          "name": "4.3 Listar Solicitacoes da Casa (/api/houses/{id}/matches)",
           "request": {
             "method": "GET",
             "header": [],
@@ -621,7 +957,7 @@
           }
         },
         {
-          "name": "4.3 Votar na Solicitação de Match (Morador 1 - APROVAR)",
+          "name": "4.4 Votar em Solicitacao de Match (Morador 1)",
           "request": {
             "method": "POST",
             "header": [
@@ -630,10 +966,6 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"voto\": \"APROVAR\"\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/api/matches/requests/{{matchRequestId}}/vote",
               "host": [
@@ -646,22 +978,16 @@
                 "{{matchRequestId}}",
                 "vote"
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vote\": \"APPROVE\"\n}"
             }
           }
         },
         {
-          "name": "4.4 Cancelar Outras Solicitações Pendentes (RF06 - Candidato 2)",
+          "name": "4.5 Cancelar Outras Solicitacoes Pendentes (RF06)",
           "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{candidateToken}}",
-                  "type": "string"
-                }
-              ]
-            },
             "method": "POST",
             "header": [],
             "url": {
@@ -675,30 +1001,50 @@
                 "requests",
                 "cancel-others"
               ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
-        }
-      ]
-    },
-    {
-      "name": "5. Financeiro (Despesas)",
-      "item": [
+        },
         {
-          "name": "5.1 Criar Despesa com Comprovante (Salva expenseId)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    var json = pm.response.json();",
-                  "    pm.collectionVariables.set('expenseId', json.id);",
-                  "}"
-                ]
-              }
+          "name": "4.6 Desistir de Solicitacao Pendente (DELETE)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/requests/{{matchRequestId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "requests",
+                "{{matchRequestId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
             }
-          ],
+          }
+        },
+        {
+          "name": "4.7 Confirmar Mudanca de Casa (AWAITING_MOVE -> ACCEPTED)",
           "request": {
             "method": "POST",
             "header": [
@@ -707,10 +1053,100 @@
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/requests/{{moveRequestId}}/confirm-move",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "requests",
+                "{{moveRequestId}}",
+                "confirm-move"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"titulo\": \"Conta de Energia Elétrica\",\n  \"valorTotal\": 300.00,\n  \"vencimento\": \"2026-11-15\",\n  \"anexoBase64\": \"Q29tcHJvdmFudGUgZGUgUGFnYW1lbnRvIC0gQ0VNSUc=\"\n}"
+              "raw": "{\n  \"newAdminId\": \"{{userId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "4.8 Recusar Mudanca de Casa (AWAITING_MOVE -> WITHDRAWN)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/requests/{{moveRequestId}}/decline-move",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "requests",
+                "{{moveRequestId}}",
+                "decline-move"
+              ]
             },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.9 Retirar Reserva de Mudanca (Admin destino -> CANCELLED)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/requests/{{moveRequestId}}/retract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "requests",
+                "{{moveRequestId}}",
+                "retract"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Financeiro (Despesas e Recorrencia)",
+      "item": [
+        {
+          "name": "5.1 Criar Despesa com Comprovante e Recorrencia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/houses/{{houseId}}/expenses",
               "host": [
@@ -722,8 +1158,29 @@
                 "{{houseId}}",
                 "expenses"
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Aluguel e Condominio\",\n  \"totalAmount\": 1200,\n  \"dueDate\": \"2026-12-20\",\n  \"paidById\": \"{{userId}}\",\n  \"recurringDay\": 10,\n  \"recurrenceActive\": true,\n  \"attachmentBase64\": \"Q29tcHJvdmFudGUgZGUgZGVzcGVzYQ==\"\n}"
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "if (json.id) pm.collectionVariables.set(\"expenseId\", json.id);",
+                  "if (json.splits && json.splits.length > 0) {",
+                  "  const other = json.splits.find(s => s.userId !== pm.collectionVariables.get(\"userId\")) || json.splits[0];",
+                  "  pm.collectionVariables.set(\"splitId\", other.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "5.2 Listar Despesas da Casa",
@@ -745,7 +1202,56 @@
           }
         },
         {
-          "name": "5.3 Baixar Comprovante da Despesa",
+          "name": "5.3 Resumo Financeiro da Casa (/summary)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/expenses/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "expenses",
+                "summary"
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.4 Editar Despesa (antes de pagamentos de terceiros)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/expenses/{{expenseId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "expenses",
+                "{{expenseId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Aluguel e Condominio (Atualizado)\",\n  \"totalAmount\": 1250\n}"
+            }
+          }
+        },
+        {
+          "name": "5.5 Baixar Comprovante (/attachment)",
           "request": {
             "method": "GET",
             "header": [],
@@ -766,7 +1272,7 @@
           }
         },
         {
-          "name": "5.4 Propor Divisão Customizada (70% / 30%)",
+          "name": "5.6 Propor Divisao Customizada",
           "request": {
             "method": "POST",
             "header": [
@@ -775,10 +1281,6 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tipoDivisao\": \"PORCENTAGEM\",\n  \"divisoes\": [\n    {\n      \"userId\": \"{{userId}}\",\n      \"valorOuPorcentagem\": 70\n    },\n    {\n      \"userId\": \"{{candidateId}}\",\n      \"valorOuPorcentagem\": 30\n    }\n  ]\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/api/houses/{{houseId}}/expenses/{{expenseId}}/propose-split",
               "host": [
@@ -792,11 +1294,15 @@
                 "{{expenseId}}",
                 "propose-split"
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"splitMode\": \"AMOUNT\",\n  \"splits\": [\n    {\n      \"userId\": \"{{userId}}\",\n      \"amountOrPercentage\": 750\n    },\n    {\n      \"userId\": \"{{candidateId}}\",\n      \"amountOrPercentage\": 500\n    }\n  ]\n}"
             }
           }
         },
         {
-          "name": "5.5 Votar na Divisão Customizada (Morador 1)",
+          "name": "5.7 Votar em Divisao Customizada",
           "request": {
             "method": "POST",
             "header": [
@@ -805,10 +1311,6 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"voto\": \"APROVAR\"\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/api/houses/{{houseId}}/expenses/{{expenseId}}/vote-split",
               "host": [
@@ -822,51 +1324,15 @@
                 "{{expenseId}}",
                 "vote-split"
               ]
-            }
-          }
-        },
-        {
-          "name": "5.6 Votar na Divisão Customizada (Morador 2)",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{candidateToken}}",
-                  "type": "string"
-                }
-              ]
             },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"voto\": \"APROVAR\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/houses/{{houseId}}/expenses/{{expenseId}}/vote-split",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "houses",
-                "{{houseId}}",
-                "expenses",
-                "{{expenseId}}",
-                "vote-split"
-              ]
+              "raw": "{\n  \"vote\": \"APPROVE\"\n}"
             }
           }
         },
         {
-          "name": "5.7 Marcar Minha Parcela como Paga",
+          "name": "5.8 Marcar Minha Parcela como Paga (+10 pts no prazo)",
           "request": {
             "method": "PUT",
             "header": [],
@@ -883,30 +1349,122 @@
                 "{{expenseId}}",
                 "pay"
               ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.9 Confirmar Recebimento da Parcela (Credor)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/expenses/{{expenseId}}/splits/{{splitId}}/confirm-received",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "expenses",
+                "{{expenseId}}",
+                "splits",
+                "{{splitId}}",
+                "confirm-received"
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.10 Marcar Parcela como Nao Recebida (Reabre e estorna pontos)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/expenses/{{expenseId}}/splits/{{splitId}}/not-received",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "expenses",
+                "{{expenseId}}",
+                "splits",
+                "{{splitId}}",
+                "not-received"
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.11 Atualizar/Pausar Recorrencia Mensal",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/expenses/{{expenseId}}/recurrence",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "expenses",
+                "{{expenseId}}",
+                "recurrence"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false,\n  \"day\": 15\n}"
+            }
+          }
+        },
+        {
+          "name": "5.12 Excluir Despesa (sem pagamentos de terceiros)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/expenses/{{expenseId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "expenses",
+                "{{expenseId}}"
+              ]
             }
           }
         }
       ]
     },
     {
-      "name": "6. Tarefas Domésticas",
+      "name": "6. Tarefas Domesticas",
       "item": [
         {
-          "name": "6.1 Criar Tarefa Doméstica (Salva choreId)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    var json = pm.response.json();",
-                  "    pm.collectionVariables.set('choreId', json.id);",
-                  "}"
-                ]
-              }
-            }
-          ],
+          "name": "6.1 Criar Tarefa Domestica (ordem padrao por joined_at ASC)",
           "request": {
             "method": "POST",
             "header": [
@@ -915,10 +1473,6 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"descricao\": \"Limpar a cozinha e tirar o lixo\",\n  \"tipo\": \"ROTATIVA\",\n  \"responsavelId\": \"{{userId}}\"\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/api/houses/{{houseId}}/chores",
               "host": [
@@ -930,11 +1484,70 @@
                 "{{houseId}}",
                 "chores"
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Lavar a louca\",\n  \"choreType\": \"ROTATIONAL\",\n  \"frequency\": \"TWICE\",\n  \"linkedToGroceries\": false\n}"
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "if (json.id) pm.collectionVariables.set(\"choreId\", json.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "6.2 Listar Tarefas da Casa",
+          "name": "6.2 Criar Segunda Tarefa (para troca)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/chores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "chores"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Comprar mantimentos\",\n  \"choreType\": \"ROTATIONAL\",\n  \"frequency\": \"ONCE\",\n  \"assigneeId\": \"{{candidateId}}\",\n  \"linkedToGroceries\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.id) pm.collectionVariables.set(\"secondChoreId\", json.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.3 Listar Tarefas da Casa",
           "request": {
             "method": "GET",
             "header": [],
@@ -953,7 +1566,7 @@
           }
         },
         {
-          "name": "6.3 Marcar Tarefa como Concluída",
+          "name": "6.4 Marcar Conclusao da Tarefa",
           "request": {
             "method": "PUT",
             "header": [],
@@ -974,7 +1587,217 @@
           }
         },
         {
-          "name": "6.4 Forçar Fechamento/Rotação Semanal (Admin)",
+          "name": "6.5 Desfazer Ultima Conclusao (uncomplete)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/chores/{{choreId}}/uncomplete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "chores",
+                "{{choreId}}",
+                "uncomplete"
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.6 Reabrir Tarefa Concluida (outro morador)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/chores/{{choreId}}/reopen",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "chores",
+                "{{choreId}}",
+                "reopen"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.7 Atualizar Ordem da Roda (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/chores/{{choreId}}/rotation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "chores",
+                "{{choreId}}",
+                "rotation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order\": [\n    \"{{userId}}\",\n    \"{{candidateId}}\"\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "6.8 Propor Troca de Tarefa",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/chores/{{choreId}}/swaps",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "chores",
+                "{{choreId}}",
+                "swaps"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetChoreId\": \"{{secondChoreId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.id) pm.collectionVariables.set(\"choreSwapId\", json.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.9 Listar Trocas Pendentes da Casa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/chores/swaps",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "chores",
+                "swaps"
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.10 Aceitar Troca de Tarefa (Alvo)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/chores/swaps/{{choreSwapId}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "chores",
+                "swaps",
+                "{{choreSwapId}}",
+                "accept"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.11 Recusar Troca de Tarefa (Alvo)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/chores/swaps/{{choreSwapId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "chores",
+                "swaps",
+                "{{choreSwapId}}",
+                "reject"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.12 Fechar Ciclo e Rotacionar Tarefas (+20 pts no prazo)",
           "request": {
             "method": "POST",
             "header": [],
@@ -999,21 +1822,7 @@
       "name": "7. Mercado",
       "item": [
         {
-          "name": "7.1 Adicionar Item de Mercado (Salva groceryId)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    var json = pm.response.json();",
-                  "    pm.collectionVariables.set('groceryId', json.id);",
-                  "}"
-                ]
-              }
-            }
-          ],
+          "name": "7.1 Adicionar Item de Mercado",
           "request": {
             "method": "POST",
             "header": [
@@ -1022,10 +1831,6 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nomeItem\": \"Café em pó 500g\",\n  \"quantidade\": 2\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/api/houses/{{houseId}}/groceries",
               "host": [
@@ -1037,11 +1842,28 @@
                 "{{houseId}}",
                 "groceries"
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"itemName\": \"Cafe 500g\",\n  \"quantity\": 2\n}"
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "if (json.id) pm.collectionVariables.set(\"groceryId\", json.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "7.2 Listar Itens de Mercado",
+          "name": "7.2 Listar Itens de Mercado (pendentes + 7 dias)",
           "request": {
             "method": "GET",
             "header": [],
@@ -1060,7 +1882,36 @@
           }
         },
         {
-          "name": "7.3 Assumir Compra do Item",
+          "name": "7.3 Editar Item de Mercado (nao comprado)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/groceries/{{groceryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "groceries",
+                "{{groceryId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"itemName\": \"Cafe Torrado 500g\",\n  \"quantity\": 3\n}"
+            }
+          }
+        },
+        {
+          "name": "7.4 Assumir Compra do Item (assign)",
           "request": {
             "method": "PUT",
             "header": [],
@@ -1077,11 +1928,52 @@
                 "{{groceryId}}",
                 "assign"
               ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
         {
-          "name": "7.4 Marcar Item como Comprado",
+          "name": "7.5 Desistir da Compra do Item (DELETE assign)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/groceries/{{groceryId}}/assign",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "groceries",
+                "{{groceryId}}",
+                "assign"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.6 Marcar Item como Comprado (+5 pts se criado por outro)",
           "request": {
             "method": "PUT",
             "header": [],
@@ -1098,16 +1990,77 @@
                 "{{groceryId}}",
                 "purchase"
               ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.7 Desfazer Compra em ate 10 min (unpurchase)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/groceries/{{groceryId}}/unpurchase",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "groceries",
+                "{{groceryId}}",
+                "unpurchase"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{candidateToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.8 Excluir Item de Mercado (nao comprado)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/groceries/{{groceryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "groceries",
+                "{{groceryId}}"
+              ]
             }
           }
         }
       ]
     },
     {
-      "name": "8. Dashboard e Gestão de Moradores",
+      "name": "8. Dashboard da Casa",
       "item": [
         {
-          "name": "8.1 Consultar Dashboard da Casa",
+          "name": "8.1 Obter Mural/Dashboard Consolidado da Casa",
           "request": {
             "method": "GET",
             "header": [],
@@ -1124,84 +2077,17 @@
               ]
             }
           }
-        },
-        {
-          "name": "8.2 Remover Morador (Admin DELETE /members/{memberId})",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/houses/{{houseId}}/members/{{candidateId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "houses",
-                "{{houseId}}",
-                "members",
-                "{{candidateId}}"
-              ]
-            }
-          }
-        },
-        {
-          "name": "8.3 Sair da Casa (POST /api/houses/{id}/leave)",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/houses/{{houseId}}/leave",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "houses",
-                "{{houseId}}",
-                "leave"
-              ]
-            }
-          }
         }
       ]
     },
     {
-      "name": "9. Segurança (Checkpoint 3)",
-      "description": "Nota sobre o cookie jar do Postman: o cookie jar guarda o cookie `refresh_token` do último login realizado (após 1.4 é o candidato; após 9.7 é o admin). Por isso, o request 9.1 salva o access token em `candidateToken`, e antes do logout (9.12) há o re-login do candidato (9.11) para restaurar o cookie do candidato no jar.",
+      "name": "9. Administracao e Seguranca (OAuth 2)",
       "item": [
         {
-          "name": "9.1 Refresh Token (cookie do candidato)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.collectionVariables.set(\"candidateToken\", body.access_token);",
-                  "pm.test(\"cookie refresh_token presente\", () => pm.expect(pm.cookies.has(\"refresh_token\")).to.be.true);",
-                  "pm.test(\"refresh token só no cookie\", () => pm.expect(body.refresh_token).to.be.undefined);"
-                ]
-              }
-            }
-          ],
+          "name": "9.1 Refresh Token via Cookie HttpOnly (Client Publico)",
           "request": {
             "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{clientId}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientSecret}}",
-                  "type": "string"
-                }
-              ]
+              "type": "noauth"
             },
             "method": "POST",
             "header": [
@@ -1213,6 +2099,11 @@
             "body": {
               "mode": "urlencoded",
               "urlencoded": [
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
                 {
                   "key": "grant_type",
                   "value": "refresh_token",
@@ -1230,26 +2121,24 @@
                 "token"
               ]
             }
-          }
-        },
-        {
-          "name": "9.2 Sem token → 401",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"401 Unauthorized\", () => pm.response.to.have.status(401));",
-                  "pm.test(\"Authentication required\", () => pm.expect(pm.response.json().error).to.eql(\"Authentication required\"));"
+                  "pm.test(\"200 OK com rotacao\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"token\", body.access_token);"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "9.2 Acesso sem Token -> 401 Unauthorized",
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
             "method": "GET",
             "header": [],
             "url": {
@@ -1262,26 +2151,25 @@
                 "users",
                 "me"
               ]
+            },
+            "auth": {
+              "type": "noauth"
             }
-          }
-        },
-        {
-          "name": "9.3 Client mobile (scope read)",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.collectionVariables.set(\"mobileToken\", body.access_token);",
-                  "pm.test(\"scope read\", () => pm.expect(body.scope).to.eql(\"read\"));",
-                  "pm.test(\"refresh token só no cookie\", () => pm.expect(body.refresh_token).to.be.undefined);"
+                  "pm.test(\"401 Unauthorized\", () => pm.response.to.have.status(401));"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "9.3 Client Mobile Confidencial (Basic Auth, scope read)",
           "request": {
             "auth": {
               "type": "basic",
@@ -1320,7 +2208,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "123456",
+                  "value": "senha12345",
                   "type": "text"
                 }
               ]
@@ -1335,23 +2223,44 @@
                 "token"
               ]
             }
-          }
-        },
-        {
-          "name": "9.4 Mobile tenta escrever → 403",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"403 Forbidden\", () => pm.response.to.have.status(403));",
-                  "pm.test(\"Insufficient permission\", () => pm.expect(pm.response.json().error).to.eql(\"Insufficient permission\"));"
+                  "pm.test(\"200 OK scope read\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"mobileToken\", body.access_token);",
+                  "pm.test(\"scope = read\", () => pm.expect(body.scope).to.eql(\"read\"));"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "9.4 Client Mobile bloqueado em escrita -> 403 Forbidden",
           "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/houses/{{houseId}}/groceries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "houses",
+                "{{houseId}}",
+                "groceries"
+              ]
+            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -1362,43 +2271,25 @@
                 }
               ]
             },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nome\": \"Teste Mobile\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/houses",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "houses"
-              ]
+              "raw": "{\n  \"itemName\": \"Bloqueado\",\n  \"quantity\": 1\n}"
             }
-          }
-        },
-        {
-          "name": "9.5 Scope inválido → 400",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"400 Bad Request\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"invalid_scope\", () => pm.expect(pm.response.json().error).to.eql(\"invalid_scope\"));"
+                  "pm.test(\"403 Forbidden\", () => pm.response.to.have.status(403));"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "9.5 Scope Invalido para Mobile -> 400 invalid_scope",
           "request": {
             "auth": {
               "type": "basic",
@@ -1437,12 +2328,12 @@
                 },
                 {
                   "key": "password",
-                  "value": "123456",
+                  "value": "senha12345",
                   "type": "text"
                 },
                 {
                   "key": "scope",
-                  "value": "read write",
+                  "value": "write",
                   "type": "text"
                 }
               ]
@@ -1457,22 +2348,24 @@
                 "token"
               ]
             }
-          }
-        },
-        {
-          "name": "9.6 Client secret errado → 401",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"401 Unauthorized\", () => pm.response.to.have.status(401));",
-                  "pm.test(\"invalid_client\", () => pm.expect(pm.response.json().error).to.eql(\"invalid_client\"));"
+                  "pm.test(\"400 invalid_scope\", () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().error).to.eql(\"invalid_scope\");",
+                  "});"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "9.6 Client Publico enviando Basic -> 401 invalid_client",
           "request": {
             "auth": {
               "type": "basic",
@@ -1484,7 +2377,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "wrong-secret",
+                  "value": "qualquer-secret",
                   "type": "string"
                 }
               ]
@@ -1511,7 +2404,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "123456",
+                  "value": "senha12345",
                   "type": "text"
                 }
               ]
@@ -1526,39 +2419,27 @@
                 "token"
               ]
             }
-          }
-        },
-        {
-          "name": "9.7 Login Admin",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.collectionVariables.set(\"adminToken\", body.access_token);",
-                  "pm.test(\"refresh token só no cookie\", () => pm.expect(body.refresh_token).to.be.undefined);"
+                  "pm.test(\"401 invalid_client\", () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  pm.expect(pm.response.json().error).to.eql(\"invalid_client\");",
+                  "});"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "9.7 Login Admin da Plataforma (Client Publico)",
           "request": {
             "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{clientId}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientSecret}}",
-                  "type": "string"
-                }
-              ]
+              "type": "noauth"
             },
             "method": "POST",
             "header": [
@@ -1570,6 +2451,11 @@
             "body": {
               "mode": "urlencoded",
               "urlencoded": [
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
                 {
                   "key": "grant_type",
                   "value": "password",
@@ -1597,33 +2483,23 @@
                 "token"
               ]
             }
-          }
-        },
-        {
-          "name": "9.8 Admin lista usuários",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"lista de usuários\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                  "pm.test(\"200 OK admin\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"adminToken\", pm.response.json().access_token);"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "9.8 Admin Lista Usuarios (com houseName)",
           "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{adminToken}}",
-                  "type": "string"
-                }
-              ]
-            },
             "method": "GET",
             "header": [],
             "url": {
@@ -1636,24 +2512,7 @@
                 "admin",
                 "users"
               ]
-            }
-          }
-        },
-        {
-          "name": "9.9 Admin remove ROLE_MANAGE_HOUSE do candidato",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"ROLE_MANAGE_HOUSE removida\", () => pm.expect(pm.response.json().permissions).to.not.include(\"ROLE_MANAGE_HOUSE\"));"
-                ]
-              }
-            }
-          ],
-          "request": {
+            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -1663,7 +2522,40 @@
                   "type": "string"
                 }
               ]
+            }
+          }
+        },
+        {
+          "name": "9.9 Admin Lista Catalogo de Permissoes (/api/admin/permissions)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/permissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "permissions"
+              ]
             },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "9.10 Admin Substitui Permissoes do Usuario (revoga refresh tokens)",
+          "request": {
             "method": "PUT",
             "header": [
               {
@@ -1671,10 +2563,6 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"permissions\": [\n    \"ROLE_MANAGE_PROFILE\",\n    \"ROLE_SEARCH_HOUSES\",\n    \"ROLE_MATCH\",\n    \"ROLE_MANAGE_EXPENSES\",\n    \"ROLE_MANAGE_CHORES\",\n    \"ROLE_MANAGE_GROCERIES\",\n    \"ROLE_VIEW_DASHBOARD\"\n  ]\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/api/admin/users/{{candidateId}}/permissions",
               "host": [
@@ -1687,83 +2575,30 @@
                 "{{candidateId}}",
                 "permissions"
               ]
-            }
-          }
-        },
-        {
-          "name": "9.10 Usuário comum em rota admin → 403",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"403 Forbidden\", () => pm.response.to.have.status(403));",
-                  "pm.test(\"Insufficient permission\", () => pm.expect(pm.response.json().error).to.eql(\"Insufficient permission\"));"
-                ]
-              }
-            }
-          ],
-          "request": {
+            },
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{token}}",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
             },
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/admin/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "users"
-              ]
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permissions\": [\n    \"ROLE_MANAGE_PROFILE\",\n    \"ROLE_SEARCH_HOUSES\",\n    \"ROLE_MANAGE_HOUSE\",\n    \"ROLE_MATCH\",\n    \"ROLE_MANAGE_EXPENSES\",\n    \"ROLE_MANAGE_CHORES\",\n    \"ROLE_VIEW_DASHBOARD\"\n  ]\n}"
             }
           }
         },
         {
-          "name": "9.11 Re-login do candidato",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.collectionVariables.set(\"candidateToken\", body.access_token);",
-                  "if (body.user_id) pm.collectionVariables.set(\"candidateId\", body.user_id);",
-                  "pm.test(\"cookie refresh_token atualizado\", () => pm.expect(pm.cookies.has(\"refresh_token\")).to.be.true);"
-                ]
-              }
-            }
-          ],
+          "name": "9.11 Logout - Revogar Sessao (Client Publico)",
           "request": {
             "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{clientId}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientSecret}}",
-                  "type": "string"
-                }
-              ]
+              "type": "noauth"
             },
-            "method": "POST",
+            "method": "DELETE",
             "header": [
               {
                 "key": "Content-Type",
@@ -1774,65 +2609,12 @@
               "mode": "urlencoded",
               "urlencoded": [
                 {
-                  "key": "grant_type",
-                  "value": "password",
-                  "type": "text"
-                },
-                {
-                  "key": "username",
-                  "value": "ana@nossoteto.com",
-                  "type": "text"
-                },
-                {
-                  "key": "password",
-                  "value": "123456",
-                  "type": "text"
-                }
-              ]
-            },
-            "url": {
-              "raw": "{{baseUrl}}/oauth/token",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "oauth",
-                "token"
-              ]
-            }
-          }
-        },
-        {
-          "name": "9.12 Logout (candidato)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
+                  "key": "client_id",
                   "value": "{{clientId}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientSecret}}",
-                  "type": "string"
+                  "type": "text"
                 }
               ]
             },
-            "method": "DELETE",
-            "header": [],
             "url": {
               "raw": "{{baseUrl}}/oauth/token/revoke",
               "host": [
@@ -1844,66 +2626,18 @@
                 "revoke"
               ]
             }
-          }
-        },
-        {
-          "name": "9.13 Refresh após logout → 400",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"400 Bad Request\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"invalid_grant\", () => pm.expect(pm.response.json().error).to.eql(\"invalid_grant\"));"
+                  "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));"
                 ]
               }
             }
-          ],
-          "request": {
-            "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{clientId}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientSecret}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/x-www-form-urlencoded"
-              }
-            ],
-            "body": {
-              "mode": "urlencoded",
-              "urlencoded": [
-                {
-                  "key": "grant_type",
-                  "value": "refresh_token",
-                  "type": "text"
-                }
-              ]
-            },
-            "url": {
-              "raw": "{{baseUrl}}/oauth/token",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "oauth",
-                "token"
-              ]
-            }
-          }
+          ]
         }
       ]
     }

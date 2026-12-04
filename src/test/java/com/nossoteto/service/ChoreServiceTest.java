@@ -11,6 +11,7 @@ import com.nossoteto.exception.ResourceNotFoundException;
 import com.nossoteto.model.Chore;
 import com.nossoteto.model.ChoreSwap;
 import com.nossoteto.model.House;
+import com.nossoteto.model.ResidenceHistory;
 import com.nossoteto.model.User;
 import com.nossoteto.model.enums.ChoreFrequency;
 import com.nossoteto.model.enums.ChoreStatus;
@@ -21,6 +22,7 @@ import com.nossoteto.model.enums.PointSourceType;
 import com.nossoteto.repository.ChoreRepository;
 import com.nossoteto.repository.ChoreSwapRepository;
 import com.nossoteto.repository.HouseRepository;
+import com.nossoteto.repository.ResidenceHistoryRepository;
 import com.nossoteto.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,6 +70,7 @@ class ChoreServiceTest {
     @Mock private ChoreSwapRepository choreSwapRepository;
     @Mock private UserRepository userRepository;
     @Mock private HouseRepository houseRepository;
+    @Mock private ResidenceHistoryRepository residenceHistoryRepository;
     @Mock private HouseAccessValidator houseAccessValidator;
     @Mock private PointService pointService;
 
@@ -80,10 +83,11 @@ class ChoreServiceTest {
     @BeforeEach
     void setUp() {
         choreService = new ChoreService(choreRepository, choreSwapRepository, userRepository, houseRepository,
-                houseAccessValidator, pointService, Clock.fixed(FRIDAY, ZoneOffset.UTC));
+                residenceHistoryRepository, houseAccessValidator, pointService, Clock.fixed(FRIDAY, ZoneOffset.UTC));
         lenient().when(choreRepository.save(any(Chore.class))).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(choreRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(choreSwapRepository.save(any(ChoreSwap.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(choreSwapRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     private static User member(String id, int joinedDay) {
@@ -97,6 +101,16 @@ class ChoreServiceTest {
 
     private void residents(User... users) {
         lenient().when(userRepository.findByHouseIdOrderByIdAsc("house-1")).thenReturn(List.of(users));
+    }
+
+    private static ResidenceHistory residence(String userId, LocalDateTime joinedAt) {
+        ResidenceHistory entry = new ResidenceHistory();
+        entry.setId("rh-" + userId);
+        entry.setHouseId("house-1");
+        entry.setUserId(userId);
+        entry.setJoinedAt(joinedAt);
+        entry.setLeftAt(null);
+        return entry;
     }
 
     private Chore chore(String id, ChoreType type, ChoreStatus status, String assigneeId) {
@@ -151,6 +165,45 @@ class ChoreServiceTest {
         assertFalse(response.isLinkedToGroceries());
         assertEquals(List.of("user-1", "user-2"), response.getRotationOrder());
         assertEquals(1, response.getCycleNumber());
+    }
+
+    @Test
+    void createChore_OrdersDefaultRotationByResidenceHistoryJoinedAtAscEvenWhenUserIdsAreReversed() {
+        residents(u1, u2, u3);
+        when(residenceHistoryRepository.findByHouseIdAndLeftAtIsNull("house-1")).thenReturn(List.of(
+                residence("user-3", LocalDateTime.of(2026, 1, 1, 9, 0)),
+                residence("user-2", LocalDateTime.of(2026, 1, 5, 9, 0)),
+                residence("user-1", LocalDateTime.of(2026, 1, 10, 9, 0))));
+        when(houseAccessValidator.requireHouseMember("user-3", "house-1")).thenReturn(u3);
+
+        CreateChoreRequest request = new CreateChoreRequest();
+        request.setDescription("Limpar cozinha");
+        request.setChoreType("ROTATIONAL");
+
+        ChoreResponse response = choreService.createChore("user-3", "house-1", request);
+
+        assertEquals(List.of("user-3", "user-2", "user-1"), response.getRotationOrder());
+        assertEquals("user-3", response.getCurrentAssigneeId());
+        assertEquals("user-2", response.getNextAssigneeId());
+    }
+
+    @Test
+    void createChore_BreaksJoinedAtTiesAndMissingHistoryByUserIdAsc() {
+        User u4 = member("user-4", 4);
+        residents(u4, u3, u2, u1);
+        LocalDateTime sameTime = LocalDateTime.of(2026, 2, 1, 12, 0);
+        when(residenceHistoryRepository.findByHouseIdAndLeftAtIsNull("house-1")).thenReturn(List.of(
+                residence("user-3", sameTime),
+                residence("user-2", sameTime)));
+        when(houseAccessValidator.requireHouseMember("user-2", "house-1")).thenReturn(u2);
+
+        CreateChoreRequest request = new CreateChoreRequest();
+        request.setDescription("Tirar lixo");
+        request.setChoreType("ROTATIONAL");
+
+        ChoreResponse response = choreService.createChore("user-2", "house-1", request);
+
+        assertEquals(List.of("user-2", "user-3", "user-1", "user-4"), response.getRotationOrder());
     }
 
     @Test
@@ -796,6 +849,40 @@ class ChoreServiceTest {
         assertEquals("s-1", chores.get(0).getPendingSwap().id());
         assertEquals("s-1", chores.get(1).getPendingSwaps().get(0).id());
         assertEquals("Tarefa c-2", chores.get(0).getPendingSwap().targetChoreDescription());
+    }
+
+    @Test
+    void stalePendingSwapsInvolvingFormerResidentsAreHiddenAndCancelledOnNewSwap() {
+        residents(u1, u2);
+        Chore c1 = stored(chore("c-1", ChoreType.ROTATIONAL, ChoreStatus.PENDING, "user-1"));
+        Chore c2 = stored(chore("c-2", ChoreType.ROTATIONAL, ChoreStatus.PENDING, "user-2"));
+        houseChores(c1, c2);
+
+        ChoreSwap stale = new ChoreSwap();
+        stale.setId("s-stale");
+        stale.setHouseId("house-1");
+        stale.setRequesterChoreId("c-1");
+        stale.setTargetChoreId("c-2");
+        stale.setRequesterId("user-1");
+        stale.setTargetUserId("gone");
+        stale.setStatus(ChoreSwapStatus.PENDING);
+        stale.setCycleNumber(1);
+
+        when(choreSwapRepository.findByHouseIdAndStatusOrderByCreatedAtAsc("house-1", ChoreSwapStatus.PENDING))
+                .thenReturn(List.of(stale));
+        when(choreSwapRepository.findByStatusInvolvingChore(ChoreSwapStatus.PENDING, "c-1"))
+                .thenReturn(List.of(stale));
+        when(choreSwapRepository.findByStatusInvolvingChore(ChoreSwapStatus.PENDING, "c-2"))
+                .thenReturn(List.of());
+
+        List<ChoreResponse> listed = choreService.listChores("user-1", "house-1");
+        assertNull(listed.get(0).getPendingSwap());
+        assertTrue(choreService.listPendingSwaps("user-1", "house-1").isEmpty());
+
+        ChoreSwapDto created = choreService.createSwap("user-1", "house-1", "c-1", swapTo("c-2"));
+        assertEquals(ChoreSwapStatus.PENDING, created.status());
+        assertEquals("user-2", created.targetUserId());
+        assertEquals(ChoreSwapStatus.CANCELLED, stale.getStatus());
     }
 
     @Test

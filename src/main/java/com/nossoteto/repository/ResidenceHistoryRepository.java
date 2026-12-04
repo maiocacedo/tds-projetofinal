@@ -10,4 +10,5 @@ import java.util.List;
 public interface ResidenceHistoryRepository extends JpaRepository<ResidenceHistory, String> {
     List<ResidenceHistory> findByUserId(String userId);
     List<ResidenceHistory> findByUserIdAndLeftAtIsNull(String userId);
+    List<ResidenceHistory> findByHouseIdAndLeftAtIsNull(String houseId);
 }
