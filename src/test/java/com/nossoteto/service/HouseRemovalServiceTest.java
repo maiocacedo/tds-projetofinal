@@ -21,6 +21,7 @@ import com.nossoteto.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -276,8 +277,8 @@ class HouseRemovalServiceTest {
 
         when(userRepository.findById("u1")).thenReturn(Optional.of(admin));
         when(removalRequestRepository.findByIdAndHouseId("rem-1", "house-1")).thenReturn(Optional.of(req));
-        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house(VotingRule.UNANIMITY)));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-1")).thenReturn(List.of(admin, target, other));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house(VotingRule.UNANIMITY)));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(admin, target, other));
         when(removalVoteRepository.findByRemovalIdAndVoterId("rem-1", "u1")).thenReturn(Optional.of(existing));
         when(removalVoteRepository.save(existing)).thenReturn(existing);
         when(removalVoteRepository.findByRemovalId("rem-1")).thenReturn(List.of(existing));
@@ -310,10 +311,10 @@ class HouseRemovalServiceTest {
         existingVote.setVote(VoteType.APPROVE);
 
         when(userRepository.findById("u3")).thenReturn(Optional.of(other));
-        when(userRepository.findById("u2")).thenReturn(Optional.of(target));
+        when(userRepository.findByIdForUpdate("u2")).thenReturn(Optional.of(target));
         when(removalRequestRepository.findByIdAndHouseId("rem-1", "house-1")).thenReturn(Optional.of(req));
-        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house(VotingRule.MAJORITY)));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-1")).thenReturn(List.of(admin, target, other));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house(VotingRule.MAJORITY)));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(admin, target, other));
         when(removalVoteRepository.findByRemovalIdAndVoterId("rem-1", "u3")).thenReturn(Optional.empty());
         when(removalVoteRepository.save(any(HouseRemovalVote.class))).thenAnswer(inv -> inv.getArgument(0));
         when(removalVoteRepository.findByRemovalId("rem-1")).thenAnswer(inv -> {
@@ -348,8 +349,8 @@ class HouseRemovalServiceTest {
 
         when(userRepository.findById("u1")).thenReturn(Optional.of(admin));
         when(removalRequestRepository.findByIdAndHouseId("rem-1", "house-1")).thenReturn(Optional.of(req));
-        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house(VotingRule.UNANIMITY)));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-1")).thenReturn(List.of(admin, target));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house(VotingRule.UNANIMITY)));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(admin, target));
         when(removalVoteRepository.findByRemovalIdAndVoterId("rem-1", "u1")).thenReturn(Optional.empty());
         when(removalVoteRepository.save(any(HouseRemovalVote.class))).thenAnswer(inv -> inv.getArgument(0));
         when(removalVoteRepository.findByRemovalId("rem-1")).thenAnswer(inv -> {
@@ -369,6 +370,52 @@ class HouseRemovalServiceTest {
         assertThrows(ConflictException.class,
                 () -> removalService.voteOnRemoval("u1", "house-1", "rem-1", voteDto));
         verifyNoInteractions(houseMembershipService);
+    }
+
+    @Test
+    void voteOnRemovalShouldLockHouseFirstBeforeReadingOrWritingAndReloadTargetUnderLock() {
+        User admin = resident("u1", "Alice", true);
+        User target = resident("u2", "Bruno", false);
+        User voter = resident("u3", "Carla", false);
+        HouseRemovalRequest req = openRemoval("rem-1", "u2", "u1");
+
+        HouseRemovalVote existingVote = new HouseRemovalVote();
+        existingVote.setId("v1");
+        existingVote.setRemovalId("rem-1");
+        existingVote.setVoterId("u1");
+        existingVote.setVote(VoteType.APPROVE);
+
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house(VotingRule.MAJORITY)));
+        when(userRepository.findById("u3")).thenReturn(Optional.of(voter));
+        when(userRepository.findByIdForUpdate("u2")).thenReturn(Optional.of(target));
+        when(removalRequestRepository.findByIdAndHouseId("rem-1", "house-1")).thenReturn(Optional.of(req));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(admin, target, voter));
+        when(removalVoteRepository.findByRemovalIdAndVoterId("rem-1", "u3")).thenReturn(Optional.empty());
+        when(removalVoteRepository.save(any(HouseRemovalVote.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(removalVoteRepository.findByRemovalId("rem-1")).thenAnswer(inv -> {
+            HouseRemovalVote v2 = new HouseRemovalVote();
+            v2.setId("v2");
+            v2.setRemovalId("rem-1");
+            v2.setVoterId("u3");
+            v2.setVote(VoteType.APPROVE);
+            return List.of(existingVote, v2);
+        });
+        when(removalRequestRepository.transitionStatusFromOpen("rem-1", RemovalStatus.APPROVED, FIXED_NOW_UTC))
+                .thenReturn(1);
+
+        VoteRequestDto voteDto = new VoteRequestDto();
+        voteDto.setVote("APPROVE");
+
+        removalService.voteOnRemoval("u3", "house-1", "rem-1", voteDto);
+
+        InOrder order = inOrder(houseRepository, userRepository, removalVoteRepository,
+                removalRequestRepository, houseMembershipService);
+        order.verify(houseRepository).findByIdForUpdate("house-1");
+        order.verify(userRepository).findById("u3");
+        order.verify(removalVoteRepository).save(any(HouseRemovalVote.class));
+        order.verify(removalRequestRepository).transitionStatusFromOpen("rem-1", RemovalStatus.APPROVED, FIXED_NOW_UTC);
+        order.verify(userRepository).findByIdForUpdate("u2");
+        order.verify(houseMembershipService).detachMember(target, "house-1");
     }
 
     // ---------- cancelRemovalRequest ----------

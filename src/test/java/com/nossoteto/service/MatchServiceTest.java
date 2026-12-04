@@ -287,13 +287,14 @@ class MatchServiceTest {
         otherReq.setStatus(MatchStatus.PENDING);
 
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
-        when(userRepository.findById("voter-2")).thenReturn(Optional.of(voter2));
-        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-1")).thenReturn(List.of(member("voter-1"), voter2));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
+        when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidate));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(member("voter-1"), voter2));
         when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-2")).thenReturn(Optional.empty());
         when(matchVoteRepository.save(any(MatchVote.class))).thenReturn(vote2);
-        when(matchVoteRepository.findByRequestId("req-1")).thenReturn(List.of(vote1, vote2));
-        when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidate));
+        when(matchVoteRepository.findByRequestIdForUpdate("req-1")).thenReturn(List.of(vote1, vote2));
+        when(userRepository.findByIdForUpdate("candidate-1")).thenReturn(Optional.of(candidate));
         when(matchRequestRepository.findByUserIdAndStatus("candidate-1", MatchStatus.PENDING))
                 .thenReturn(List.of(otherReq));
         when(houseRepository.decrementVacancyIfAvailable("house-1")).thenReturn(1);
@@ -346,13 +347,13 @@ class MatchServiceTest {
         rejectVote.setVote(VoteType.REJECT);
 
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
-        when(userRepository.findById("voter-1")).thenReturn(Optional.of(voter1));
-        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-1"))
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house));
+        when(userRepository.findByHouseIdForUpdate("house-1"))
                 .thenReturn(List.of(voter1, member("voter-2"), member("voter-3")));
         when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-1")).thenReturn(Optional.empty());
         when(matchVoteRepository.save(any(MatchVote.class))).thenReturn(rejectVote);
-        when(matchVoteRepository.findByRequestId("req-1")).thenReturn(List.of(rejectVote));
+        when(matchVoteRepository.findByRequestIdForUpdate("req-1")).thenReturn(List.of(rejectVote));
         when(matchRequestRepository.transitionStatusFromPending("req-1", MatchStatus.REJECTED)).thenReturn(1);
 
         VoteRequestDto voteDto = new VoteRequestDto();
@@ -396,13 +397,14 @@ class MatchServiceTest {
         v2.setVote(VoteType.APPROVE);
 
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
-        when(userRepository.findById("voter-2")).thenReturn(Optional.of(voter2));
-        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-1"))
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
+        when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidate));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house));
+        when(userRepository.findByHouseIdForUpdate("house-1"))
                 .thenReturn(List.of(member("voter-1"), voter2, member("voter-3")));
         when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-2")).thenReturn(Optional.empty());
-        when(matchVoteRepository.findByRequestId("req-1")).thenReturn(List.of(v1, v2));
-        when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidate));
+        when(matchVoteRepository.findByRequestIdForUpdate("req-1")).thenReturn(List.of(v1, v2));
+        when(userRepository.findByIdForUpdate("candidate-1")).thenReturn(Optional.of(candidate));
         when(matchRequestRepository.findByUserIdAndStatus("candidate-1", MatchStatus.PENDING))
                 .thenReturn(List.of());
         when(houseRepository.decrementVacancyIfAvailable("house-1")).thenReturn(1);
@@ -421,7 +423,7 @@ class MatchServiceTest {
     }
 
     @Test
-    void cancelOtherPendingRequestsShouldCancelAllPendingRequestsOfUser() {
+    void cancelOtherPendingRequestsShouldCancelThroughConditionalUpdateAndReportRealCount() {
         User user = new User();
         user.setId("candidate-1");
 
@@ -429,39 +431,57 @@ class MatchServiceTest {
         r1.setId("req-1");
         r1.setUserId("candidate-1");
         r1.setStatus(MatchStatus.PENDING);
-
         MatchRequest r2 = new MatchRequest();
         r2.setId("req-2");
         r2.setUserId("candidate-1");
         r2.setStatus(MatchStatus.PENDING);
 
         when(userRepository.findById("candidate-1")).thenReturn(Optional.of(user));
-        when(matchRequestRepository.findByUserIdAndStatus("candidate-1", MatchStatus.PENDING))
+        // Snapshot read says 2 PENDING, but one was moved to AWAITING_MOVE before the write:
+        // the conditional UPDATE in the database only cancels 1.
+        lenient().when(matchRequestRepository.findByUserIdAndStatus("candidate-1", MatchStatus.PENDING))
                 .thenReturn(List.of(r1, r2));
+        when(matchRequestRepository.cancelPendingOfUser("candidate-1")).thenReturn(1);
 
         Map<String, Object> result = matchService.cancelOtherPendingRequests("candidate-1");
 
-        assertEquals(2, result.get("cancelledCount"));
-        assertEquals(MatchStatus.CANCELLED, r1.getStatus());
-        assertEquals(MatchStatus.CANCELLED, r2.getStatus());
-        verify(matchRequestRepository).saveAll(List.of(r1, r2));
+        assertEquals(1, result.get("cancelledCount"));
+        verify(matchRequestRepository).cancelPendingOfUser("candidate-1");
+        verify(matchRequestRepository, never()).saveAll(any());
+        verify(matchRequestRepository, never()).save(any());
+        // No stale entity is written back: nothing can turn AWAITING_MOVE into CANCELLED.
+        assertEquals(MatchStatus.PENDING, r1.getStatus());
+        assertEquals(MatchStatus.PENDING, r2.getStatus());
     }
 
     @Test
-    void cancelOtherPendingRequestsShouldAlsoClearPendingWelcome() {
+    void cancelOtherPendingRequestsShouldClearPendingWelcomeWithColumnOnlyUpdate() {
         User user = new User();
         user.setId("candidate-1");
         user.setHouseId("house-1");
         user.setPendingWelcome(true);
 
         when(userRepository.findById("candidate-1")).thenReturn(Optional.of(user));
-        when(matchRequestRepository.findByUserIdAndStatus("candidate-1", MatchStatus.PENDING))
-                .thenReturn(List.of());
+        when(matchRequestRepository.cancelPendingOfUser("candidate-1")).thenReturn(0);
 
-        matchService.cancelOtherPendingRequests("candidate-1");
+        Map<String, Object> result = matchService.cancelOtherPendingRequests("candidate-1");
 
-        assertFalse(user.getPendingWelcome());
-        verify(userRepository).save(user);
+        assertEquals(0, result.get("cancelledCount"));
+        // The user entity is never saved: a stale houseId/isHouseAdmin cannot be written back.
+        verify(userRepository).clearPendingWelcome("candidate-1");
+        verify(userRepository, never()).save(any());
+        InOrder order = inOrder(userRepository, matchRequestRepository);
+        order.verify(userRepository).clearPendingWelcome("candidate-1");
+        order.verify(matchRequestRepository).cancelPendingOfUser("candidate-1");
+    }
+
+    @Test
+    void cancelOtherPendingRequestsShouldReturn404ForUnknownUserBeforeAnyWrite() {
+        when(userRepository.findById("ghost")).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> matchService.cancelOtherPendingRequests("ghost"));
+        verify(matchRequestRepository, never()).cancelPendingOfUser(any());
+        verify(userRepository, never()).clearPendingWelcome(any());
     }
 
     @Test
@@ -504,13 +524,14 @@ class MatchServiceTest {
 
     private void stubSingleApproval(MatchRequest req, User voter, House house, User candidate) {
         when(matchRequestRepository.findById(req.getId())).thenReturn(Optional.of(req));
-        when(userRepository.findById(voter.getId())).thenReturn(Optional.of(voter));
-        when(houseRepository.findById(house.getId())).thenReturn(Optional.of(house));
-        when(userRepository.findByHouseIdOrderByIdAsc(house.getId())).thenReturn(List.of(voter));
-        when(matchVoteRepository.findByRequestIdAndVoterId(req.getId(), voter.getId())).thenReturn(Optional.empty());
-        when(matchVoteRepository.findByRequestId(req.getId()))
-                .thenReturn(List.of(matchVote(req.getId(), voter.getId(), VoteType.APPROVE)));
+        when(matchRequestRepository.findByIdForUpdate(req.getId())).thenReturn(Optional.of(req));
         when(userRepository.findById(candidate.getId())).thenReturn(Optional.of(candidate));
+        when(houseRepository.findByIdForUpdate(house.getId())).thenReturn(Optional.of(house));
+        when(userRepository.findByHouseIdForUpdate(house.getId())).thenReturn(List.of(voter));
+        when(matchVoteRepository.findByRequestIdAndVoterId(req.getId(), voter.getId())).thenReturn(Optional.empty());
+        when(matchVoteRepository.findByRequestIdForUpdate(req.getId()))
+                .thenReturn(List.of(matchVote(req.getId(), voter.getId(), VoteType.APPROVE)));
+        when(userRepository.findByIdForUpdate(candidate.getId())).thenReturn(Optional.of(candidate));
     }
 
     private VoteRequestDto approveDto() {
@@ -588,7 +609,7 @@ class MatchServiceTest {
         User candidate = named("candidate-1", "Candidato", "house-A");
         House house = openHouse("house-1", 1, VotingRule.UNANIMITY);
         stubSingleApproval(req, voter, house, candidate);
-        when(userRepository.findById("candidate-1"))
+        when(userRepository.findByIdForUpdate("candidate-1"))
                 .thenReturn(Optional.of(candidate), Optional.of(named("candidate-1", "Candidato", "house-1")));
         when(houseRepository.decrementVacancyIfAvailable("house-1")).thenReturn(1);
         when(matchRequestRepository.transitionPendingToAwaitingMove(eq("req-1"), any())).thenReturn(1);
@@ -606,11 +627,11 @@ class MatchServiceTest {
         House house = openHouse("house-1", 1, VotingRule.UNANIMITY);
 
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
-        when(userRepository.findById("voter-1")).thenReturn(Optional.of(voter));
-        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-1")).thenReturn(List.of(voter, member("voter-2")));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(voter, member("voter-2")));
         when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-1")).thenReturn(Optional.empty());
-        when(matchVoteRepository.findByRequestId("req-1"))
+        when(matchVoteRepository.findByRequestIdForUpdate("req-1"))
                 .thenReturn(List.of(matchVote("req-1", "voter-1", VoteType.REJECT)));
         // A concurrent ACCEPTED/WITHDRAWN already closed the request.
         when(matchRequestRepository.transitionStatusFromPending("req-1", MatchStatus.REJECTED)).thenReturn(0);
@@ -636,13 +657,14 @@ class MatchServiceTest {
         House house = openHouse("house-1", 1, VotingRule.UNANIMITY);
 
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
-        when(userRepository.findById("voter-1")).thenReturn(Optional.of(voter));
-        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-1")).thenReturn(List.of(voter));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
+        when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidateBefore));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(voter));
         when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-1")).thenReturn(Optional.empty());
-        when(matchVoteRepository.findByRequestId("req-1"))
+        when(matchVoteRepository.findByRequestIdForUpdate("req-1"))
                 .thenReturn(List.of(matchVote("req-1", "voter-1", VoteType.APPROVE)));
-        when(userRepository.findById("candidate-1"))
+        when(userRepository.findByIdForUpdate("candidate-1"))
                 .thenReturn(Optional.of(candidateBefore), Optional.of(candidateAfterReload));
         when(houseRepository.decrementVacancyIfAvailable("house-1")).thenReturn(1);
         when(matchRequestRepository.transitionStatusFromPending("req-1", MatchStatus.ACCEPTED)).thenReturn(1);
@@ -684,11 +706,11 @@ class MatchServiceTest {
         formerResidentVote.setVote(VoteType.APPROVE);
 
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
-        when(userRepository.findById("voter-1")).thenReturn(Optional.of(voter1));
-        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-1")).thenReturn(List.of(voter1, voter2));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(voter1, voter2));
         when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-1")).thenReturn(Optional.empty());
-        when(matchVoteRepository.findByRequestId("req-1")).thenReturn(List.of(currentVote, formerResidentVote));
+        when(matchVoteRepository.findByRequestIdForUpdate("req-1")).thenReturn(List.of(currentVote, formerResidentVote));
 
         VoteRequestDto voteDto = new VoteRequestDto();
         voteDto.setVote("APROVAR");
@@ -788,13 +810,14 @@ class MatchServiceTest {
         House house = openHouse("house-1", 0, VotingRule.UNANIMITY);
 
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
-        when(userRepository.findById("voter-1")).thenReturn(Optional.of(voter));
-        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-1")).thenReturn(List.of(voter));
-        when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-1")).thenReturn(Optional.empty());
-        when(matchVoteRepository.findByRequestId("req-1"))
-                .thenReturn(List.of(matchVote("req-1", "voter-1", VoteType.APPROVE)));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
         when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidate));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(voter));
+        when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-1")).thenReturn(Optional.empty());
+        when(matchVoteRepository.findByRequestIdForUpdate("req-1"))
+                .thenReturn(List.of(matchVote("req-1", "voter-1", VoteType.APPROVE)));
+        when(userRepository.findByIdForUpdate("candidate-1")).thenReturn(Optional.of(candidate));
         when(houseRepository.decrementVacancyIfAvailable("house-1")).thenReturn(0);
 
         VoteRequestDto voteDto = new VoteRequestDto();
@@ -819,13 +842,14 @@ class MatchServiceTest {
         House house = openHouse("house-1", 1, VotingRule.UNANIMITY);
 
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
-        when(userRepository.findById("voter-1")).thenReturn(Optional.of(voter));
-        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-1")).thenReturn(List.of(voter));
-        when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-1")).thenReturn(Optional.empty());
-        when(matchVoteRepository.findByRequestId("req-1"))
-                .thenReturn(List.of(matchVote("req-1", "voter-1", VoteType.APPROVE)));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
         when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidate));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(voter));
+        when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-1")).thenReturn(Optional.empty());
+        when(matchVoteRepository.findByRequestIdForUpdate("req-1"))
+                .thenReturn(List.of(matchVote("req-1", "voter-1", VoteType.APPROVE)));
+        when(userRepository.findByIdForUpdate("candidate-1")).thenReturn(Optional.of(candidate));
         when(houseRepository.decrementVacancyIfAvailable("house-1")).thenReturn(1);
         when(matchRequestRepository.transitionStatusFromPending("req-1", MatchStatus.ACCEPTED)).thenReturn(0);
 
@@ -863,13 +887,14 @@ class MatchServiceTest {
         MatchVote other = matchVote("req-1", "voter-2", VoteType.APPROVE);
 
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
-        when(userRepository.findById("voter-1")).thenReturn(Optional.of(voter1));
-        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-1"))
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
+        when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidate));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house));
+        when(userRepository.findByHouseIdForUpdate("house-1"))
                 .thenReturn(List.of(voter1, member("voter-2"), member("voter-3")));
         when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-1")).thenReturn(Optional.of(previous));
-        when(matchVoteRepository.findByRequestId("req-1")).thenReturn(List.of(previous, other));
-        when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidate));
+        when(matchVoteRepository.findByRequestIdForUpdate("req-1")).thenReturn(List.of(previous, other));
+        when(userRepository.findByIdForUpdate("candidate-1")).thenReturn(Optional.of(candidate));
         when(houseRepository.decrementVacancyIfAvailable("house-1")).thenReturn(1);
         when(matchRequestRepository.transitionStatusFromPending("req-1", MatchStatus.ACCEPTED)).thenReturn(1);
         when(matchRequestRepository.findByUserIdAndStatus("candidate-1", MatchStatus.PENDING)).thenReturn(List.of());
@@ -898,11 +923,11 @@ class MatchServiceTest {
         MatchVote previous = matchVote("req-1", "voter-1", VoteType.APPROVE);
 
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
-        when(userRepository.findById("voter-1")).thenReturn(Optional.of(voter1));
-        when(houseRepository.findById("house-1")).thenReturn(Optional.of(house));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-1")).thenReturn(List.of(voter1, member("voter-2")));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(voter1, member("voter-2")));
         when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-1")).thenReturn(Optional.of(previous));
-        when(matchVoteRepository.findByRequestId("req-1")).thenReturn(List.of(previous));
+        when(matchVoteRepository.findByRequestIdForUpdate("req-1")).thenReturn(List.of(previous));
         when(matchRequestRepository.transitionStatusFromPending("req-1", MatchStatus.REJECTED)).thenReturn(1);
 
         VoteRequestDto voteDto = new VoteRequestDto();
@@ -1006,11 +1031,15 @@ class MatchServiceTest {
         when(userRepository.findById("candidate-1")).thenReturn(Optional.of(named("candidate-1", "Eu", null)));
         MatchRequest req = pendingRequest("req-1", "candidate-1", "house-1");
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
         when(matchRequestRepository.transitionStatusFromPending("req-1", MatchStatus.WITHDRAWN)).thenReturn(1);
 
         matchService.withdrawMatchRequest("candidate-1", "req-1");
 
-        verify(matchRequestRepository).transitionStatusFromPending("req-1", MatchStatus.WITHDRAWN);
+        InOrder order = inOrder(houseRepository, matchRequestRepository);
+        order.verify(houseRepository).findByIdForUpdate("house-1");
+        order.verify(matchRequestRepository).findByIdForUpdate("req-1");
+        order.verify(matchRequestRepository).transitionStatusFromPending("req-1", MatchStatus.WITHDRAWN);
         verify(houseRepository, never()).decrementVacancyIfAvailable(any());
         verify(houseRepository, never()).save(any());
     }
@@ -1020,6 +1049,7 @@ class MatchServiceTest {
         when(userRepository.findById("candidate-1")).thenReturn(Optional.of(named("candidate-1", "Eu", null)));
         MatchRequest req = pendingRequest("req-1", "candidate-1", "house-1");
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
         when(matchRequestRepository.transitionStatusFromPending("req-1", MatchStatus.WITHDRAWN)).thenReturn(0);
 
         BusinessRuleException ex = assertThrows(BusinessRuleException.class,
@@ -1106,18 +1136,24 @@ class MatchServiceTest {
 
     @Test
     void expireOverdueMovesShouldGiveTheVacancyBackOnlyWhenTheRowWasExpiredHere() {
-        MatchRequest mine = awaitingMove("req-1", "c-1", "house-1");
-        MatchRequest racedAway = awaitingMove("req-2", "c-2", "house-2");
-        when(matchRequestRepository.findByStatusAndMoveDeadlineLessThanEqual(MatchStatus.AWAITING_MOVE, FIXED_NOW_UTC))
-                .thenReturn(List.of(mine, racedAway));
-        when(matchRequestRepository.expireAwaitingMove("req-1", FIXED_NOW_UTC)).thenReturn(1);
+        MatchRequest mine = awaitingMove("req-2", "c-1", "house-b");
+        MatchRequest racedAway = awaitingMove("req-1", "c-2", "house-a");
+        when(matchRequestRepository.findByStatusAndMoveDeadlineLessThanEqualOrderByHouseIdAscIdAsc(
+                MatchStatus.AWAITING_MOVE, FIXED_NOW_UTC))
+                .thenReturn(List.of(racedAway, mine));
+        when(matchRequestRepository.expireAwaitingMove("req-2", FIXED_NOW_UTC)).thenReturn(1);
         // Another transaction (job vs read) expired it first: no second vacancy.
-        when(matchRequestRepository.expireAwaitingMove("req-2", FIXED_NOW_UTC)).thenReturn(0);
+        when(matchRequestRepository.expireAwaitingMove("req-1", FIXED_NOW_UTC)).thenReturn(0);
 
         matchService.expireOverdueMoves();
 
-        verify(houseRepository).incrementVacancy("house-1");
-        verify(houseRepository, never()).incrementVacancy("house-2");
+        InOrder order = inOrder(houseRepository, matchRequestRepository);
+        order.verify(houseRepository).findByIdForUpdate("house-a");
+        order.verify(houseRepository).findByIdForUpdate("house-b");
+        order.verify(matchRequestRepository).expireAwaitingMove("req-1", FIXED_NOW_UTC);
+        order.verify(matchRequestRepository).expireAwaitingMove("req-2", FIXED_NOW_UTC);
+        order.verify(houseRepository).incrementVacancy("house-b");
+        verify(houseRepository, never()).incrementVacancy("house-a");
     }
 
     @Test
@@ -1129,7 +1165,8 @@ class MatchServiceTest {
 
         InOrder order = inOrder(matchRequestRepository);
         order.verify(matchRequestRepository)
-                .findByStatusAndMoveDeadlineLessThanEqual(MatchStatus.AWAITING_MOVE, FIXED_NOW_UTC);
+                .findByStatusAndMoveDeadlineLessThanEqualOrderByHouseIdAscIdAsc(
+                        MatchStatus.AWAITING_MOVE, FIXED_NOW_UTC);
         order.verify(matchRequestRepository).findByUserIdOrderByCreatedAtDesc("c-1");
     }
 
@@ -1143,10 +1180,14 @@ class MatchServiceTest {
         UserMeResponse me = mock(UserMeResponse.class);
 
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
-        when(userRepository.findById("mover")).thenReturn(Optional.of(moverBefore), Optional.of(moverAfterLeave));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-new")).thenReturn(List.of(member("t-admin")));
+        when(userRepository.findById("mover")).thenReturn(Optional.of(moverBefore));
+        when(userRepository.findByIdForUpdate("mover"))
+                .thenReturn(Optional.of(moverBefore), Optional.of(moverAfterLeave));
+        when(userRepository.findByHouseIdForUpdate("house-new")).thenReturn(List.of(member("t-admin")));
         when(matchRequestRepository.transitionAwaitingMoveTo("req-1", MatchStatus.ACCEPTED)).thenReturn(1);
         when(matchRequestRepository.findByUserIdAndStatus("mover", MatchStatus.AWAITING_MOVE))
+                .thenReturn(List.of(req, other));
+        when(matchRequestRepository.findByUserIdAndStatusForUpdate("mover", MatchStatus.AWAITING_MOVE))
                 .thenReturn(List.of(req, other));
         when(matchRequestRepository.transitionAwaitingMoveTo("req-2", MatchStatus.CANCELLED)).thenReturn(1);
         when(userService.getCurrentUser("mover")).thenReturn(me);
@@ -1160,6 +1201,13 @@ class MatchServiceTest {
 
         InOrder order = inOrder(houseMembershipService, matchRequestRepository, userRepository,
                 residenceHistoryService, houseRepository);
+        order.verify(houseRepository).findByIdForUpdate("house-new");
+        order.verify(houseRepository).findByIdForUpdate("house-old");
+        order.verify(houseRepository).findByIdForUpdate("house-other");
+        order.verify(userRepository).findByIdForUpdate("mover");
+        order.verify(userRepository).findByHouseIdForUpdate("house-new");
+        order.verify(userRepository).findByHouseIdForUpdate("house-old");
+        order.verify(matchRequestRepository).findByUserIdAndStatusForUpdate("mover", MatchStatus.AWAITING_MOVE);
         order.verify(houseMembershipService).leaveHouse("mover", "house-old", "heir");
         order.verify(matchRequestRepository).transitionAwaitingMoveTo("req-1", MatchStatus.ACCEPTED);
         order.verify(userRepository).save(moverAfterLeave);
@@ -1178,7 +1226,10 @@ class MatchServiceTest {
 
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
         when(userRepository.findById("mover")).thenReturn(Optional.of(mover));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-new")).thenReturn(List.of(member("t-admin")));
+        when(userRepository.findByIdForUpdate("mover")).thenReturn(Optional.of(mover));
+        when(userRepository.findByHouseIdForUpdate("house-new")).thenReturn(List.of(member("t-admin")));
+        when(matchRequestRepository.findByUserIdAndStatusForUpdate("mover", MatchStatus.AWAITING_MOVE))
+                .thenReturn(List.of(req));
         doThrow(new BusinessRuleException("new admin required"))
                 .when(houseMembershipService).leaveHouse("mover", "house-old", null);
 
@@ -1214,7 +1265,8 @@ class MatchServiceTest {
         MatchRequest req = awaitingMove("req-1", "mover", "house-new");
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
         when(userRepository.findById("mover")).thenReturn(Optional.of(named("mover", "Mover", "house-old")));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-new")).thenReturn(List.of());
+        when(userRepository.findByIdForUpdate("mover")).thenReturn(Optional.of(named("mover", "Mover", "house-old")));
+        when(userRepository.findByHouseIdForUpdate("house-new")).thenReturn(List.of());
 
         ConflictException ex = assertThrows(ConflictException.class,
                 () -> matchService.confirmMove("mover", "req-1", null));
@@ -1227,11 +1279,14 @@ class MatchServiceTest {
         MatchRequest req = awaitingMove("req-1", "mover", "house-new");
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
         when(userRepository.findById("mover")).thenReturn(Optional.of(named("mover", "Mover", null)));
-        when(userRepository.findByHouseIdOrderByIdAsc("house-new")).thenReturn(List.of(member("t-admin")));
-        when(matchRequestRepository.transitionAwaitingMoveTo("req-1", MatchStatus.ACCEPTED)).thenReturn(0);
+        when(userRepository.findByIdForUpdate("mover")).thenReturn(Optional.of(named("mover", "Mover", null)));
+        when(userRepository.findByHouseIdForUpdate("house-new")).thenReturn(List.of(member("t-admin")));
+        when(matchRequestRepository.findByUserIdAndStatusForUpdate("mover", MatchStatus.AWAITING_MOVE))
+                .thenReturn(List.of());
 
         assertThrows(ConflictException.class, () -> matchService.confirmMove("mover", "req-1", null));
         verifyNoInteractions(houseMembershipService);
+        verify(matchRequestRepository, never()).transitionAwaitingMoveTo(any(), any());
         verify(userRepository, never()).save(any());
     }
 
@@ -1239,17 +1294,23 @@ class MatchServiceTest {
     void declineMoveShouldWithdrawAndGiveTheVacancyBack() {
         MatchRequest req = awaitingMove("req-1", "mover", "house-new");
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
         when(matchRequestRepository.transitionAwaitingMoveTo("req-1", MatchStatus.WITHDRAWN)).thenReturn(1);
 
         matchService.declineMove("mover", "req-1");
 
-        verify(houseRepository).incrementVacancy("house-new");
+        InOrder order = inOrder(houseRepository, matchRequestRepository);
+        order.verify(houseRepository).findByIdForUpdate("house-new");
+        order.verify(matchRequestRepository).findByIdForUpdate("req-1");
+        order.verify(matchRequestRepository).transitionAwaitingMoveTo("req-1", MatchStatus.WITHDRAWN);
+        order.verify(houseRepository).incrementVacancy("house-new");
     }
 
     @Test
     void declineMoveShouldRefuseNonOwnerAndNotGiveVacancyBackOnLostRace() {
         MatchRequest req = awaitingMove("req-1", "mover", "house-new");
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
 
         assertThrows(ForbiddenOperationException.class, () -> matchService.declineMove("intruder", "req-1"));
 
@@ -1264,12 +1325,19 @@ class MatchServiceTest {
         User admin = member("admin-1");
         admin.setIsHouseAdmin(true);
         when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
         when(userRepository.findById("admin-1")).thenReturn(Optional.of(admin));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(admin));
         when(matchRequestRepository.transitionAwaitingMoveTo("req-1", MatchStatus.CANCELLED)).thenReturn(1);
 
         matchService.retractMove("admin-1", "req-1");
 
-        verify(houseRepository).incrementVacancy("house-1");
+        InOrder order = inOrder(houseRepository, userRepository, matchRequestRepository);
+        order.verify(houseRepository).findByIdForUpdate("house-1");
+        order.verify(userRepository).findByHouseIdForUpdate("house-1");
+        order.verify(matchRequestRepository).findByIdForUpdate("req-1");
+        order.verify(matchRequestRepository).transitionAwaitingMoveTo("req-1", MatchStatus.CANCELLED);
+        order.verify(houseRepository).incrementVacancy("house-1");
     }
 
     @Test
@@ -1290,5 +1358,217 @@ class MatchServiceTest {
         assertEquals("request is not awaiting move", ex.getMessage());
         verify(matchRequestRepository, never()).transitionAwaitingMoveTo(any(), any());
         verify(houseRepository, never()).incrementVacancy(any());
+    }
+
+    @Test
+    void voteOnMatchRequestShouldLockHouseBeforeSavingVoteOrDecrementingVacancy() {
+        MatchRequest req = pendingRequest("req-1", "candidate-1", "house-1");
+        User voter = member("voter-1");
+        User candidate = named("candidate-1", "Candidato", null);
+        House house = openHouse("house-1", 1, VotingRule.UNANIMITY);
+
+        when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
+        when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidate));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(voter));
+        when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-1")).thenReturn(Optional.empty());
+        when(matchVoteRepository.findByRequestIdForUpdate("req-1"))
+                .thenReturn(List.of(matchVote("req-1", "voter-1", VoteType.APPROVE)));
+        when(userRepository.findByIdForUpdate("candidate-1")).thenReturn(Optional.of(candidate));
+        when(houseRepository.decrementVacancyIfAvailable("house-1")).thenReturn(1);
+        when(matchRequestRepository.transitionStatusFromPending("req-1", MatchStatus.ACCEPTED)).thenReturn(1);
+        when(matchRequestRepository.findByUserIdAndStatus("candidate-1", MatchStatus.PENDING)).thenReturn(List.of());
+
+        matchService.voteOnMatchRequest("voter-1", "req-1", approveDto());
+
+        InOrder order = inOrder(houseRepository, userRepository, matchRequestRepository, matchVoteRepository);
+        order.verify(houseRepository).findByIdForUpdate("house-1");
+        order.verify(userRepository).findByHouseIdForUpdate("house-1");
+        order.verify(userRepository).findByIdForUpdate("candidate-1");
+        order.verify(matchRequestRepository).findByIdForUpdate("req-1");
+        order.verify(matchVoteRepository).save(any(MatchVote.class));
+        order.verify(matchVoteRepository).findByRequestIdForUpdate("req-1");
+        order.verify(houseRepository).decrementVacancyIfAvailable("house-1");
+    }
+
+    @Test
+    void voteOnMatchRequestShouldLockCandidateAndTargetHousesInCanonicalOrder() {
+        MatchRequest req = pendingRequest("req-1", "candidate-1", "house-b");
+        User voter = named("voter-1", "Voter", "house-b");
+        User candidate = named("candidate-1", "Candidato", "house-a");
+        House houseB = openHouse("house-b", 1, VotingRule.UNANIMITY);
+
+        when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(req));
+        when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidate));
+        when(houseRepository.findByIdForUpdate("house-a")).thenReturn(Optional.of(openHouse("house-a", 1, VotingRule.UNANIMITY)));
+        when(houseRepository.findByIdForUpdate("house-b")).thenReturn(Optional.of(houseB));
+        when(userRepository.findByHouseIdForUpdate("house-b")).thenReturn(List.of(voter));
+        when(userRepository.findByIdForUpdate("candidate-1")).thenReturn(Optional.of(candidate));
+        when(matchVoteRepository.findByRequestIdAndVoterId("req-1", "voter-1")).thenReturn(Optional.empty());
+        when(matchVoteRepository.findByRequestIdForUpdate("req-1"))
+                .thenReturn(List.of(matchVote("req-1", "voter-1", VoteType.APPROVE)));
+        when(houseRepository.decrementVacancyIfAvailable("house-b")).thenReturn(1);
+        when(matchRequestRepository.transitionPendingToAwaitingMove(eq("req-1"), any())).thenReturn(1);
+
+        VoteMatchResponse response = matchService.voteOnMatchRequest("voter-1", "req-1", approveDto());
+
+        assertEquals(MatchStatus.AWAITING_MOVE, response.getStatus());
+        InOrder order = inOrder(houseRepository, userRepository, matchRequestRepository, matchVoteRepository);
+        order.verify(houseRepository).findByIdForUpdate("house-a");
+        order.verify(houseRepository).findByIdForUpdate("house-b");
+        order.verify(userRepository).findByHouseIdForUpdate("house-b");
+        order.verify(userRepository).findByIdForUpdate("candidate-1");
+        order.verify(matchRequestRepository).findByIdForUpdate("req-1");
+        order.verify(matchVoteRepository).save(any(MatchVote.class));
+        order.verify(matchVoteRepository).findByRequestIdForUpdate("req-1");
+    }
+
+    @Test
+    void voteOnMatchRequestShouldThrowConflictWhenCandidateHouseChangedToUnlockedHouse() {
+        MatchRequest req = pendingRequest("req-1", "candidate-1", "house-b");
+        User voter = named("voter-1", "Voter", "house-b");
+        User candidateBefore = named("candidate-1", "Candidato", null);
+        User candidateAfter = named("candidate-1", "Candidato", "house-a");
+        House houseB = openHouse("house-b", 1, VotingRule.UNANIMITY);
+
+        when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
+        when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidateBefore));
+        when(houseRepository.findByIdForUpdate("house-b")).thenReturn(Optional.of(houseB));
+        when(userRepository.findByHouseIdForUpdate("house-b")).thenReturn(List.of(voter));
+        when(userRepository.findByIdForUpdate("candidate-1")).thenReturn(Optional.of(candidateAfter));
+
+        ConflictException ex = assertThrows(ConflictException.class,
+                () -> matchService.voteOnMatchRequest("voter-1", "req-1", approveDto()));
+        assertEquals("candidate house changed concurrently", ex.getMessage());
+        verify(matchVoteRepository, never()).save(any());
+    }
+
+    @Test
+    void voteOnMatchRequestShouldRejectWithoutSavingVoteWhenRequestWithdrawnBeforeLock() {
+        MatchRequest initialPending = pendingRequest("req-1", "candidate-1", "house-1");
+        MatchRequest lockedWithdrawn = pendingRequest("req-1", "candidate-1", "house-1");
+        lockedWithdrawn.setStatus(MatchStatus.WITHDRAWN);
+        User voter = member("voter-1");
+        User candidate = named("candidate-1", "Candidato", null);
+        House house = openHouse("house-1", 1, VotingRule.UNANIMITY);
+
+        when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(initialPending));
+        when(matchRequestRepository.findByIdForUpdate("req-1")).thenReturn(Optional.of(lockedWithdrawn));
+        when(userRepository.findById("candidate-1")).thenReturn(Optional.of(candidate));
+        when(houseRepository.findByIdForUpdate("house-1")).thenReturn(Optional.of(house));
+        when(userRepository.findByHouseIdForUpdate("house-1")).thenReturn(List.of(voter));
+        when(userRepository.findByIdForUpdate("candidate-1")).thenReturn(Optional.of(candidate));
+
+        BusinessRuleException ex = assertThrows(BusinessRuleException.class,
+                () -> matchService.voteOnMatchRequest("voter-1", "req-1", approveDto()));
+        assertEquals("Match request is no longer pending", ex.getMessage());
+        verify(matchVoteRepository, never()).save(any());
+    }
+
+    @Test
+    void confirmMoveShouldLockAllInvolvedHousesInCanonicalAscendingOrderAndValidateTargetUnderLock() {
+        MatchRequest req = awaitingMove("req-1", "mover", "house-b");
+        MatchRequest other = awaitingMove("req-2", "mover", "house-a");
+        User moverBefore = named("mover", "Mover", "house-z");
+        User moverReloaded = named("mover", "Mover", "house-z");
+        User moverAfterLeave = named("mover", "Mover", null);
+        UserMeResponse me = mock(UserMeResponse.class);
+
+        when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
+        when(userRepository.findById("mover")).thenReturn(Optional.of(moverBefore));
+        when(userRepository.findByIdForUpdate("mover"))
+                .thenReturn(Optional.of(moverReloaded), Optional.of(moverAfterLeave));
+        when(userRepository.findByHouseIdForUpdate("house-b")).thenReturn(List.of(member("t-admin")));
+        when(matchRequestRepository.findByUserIdAndStatus("mover", MatchStatus.AWAITING_MOVE))
+                .thenReturn(List.of(req, other));
+        when(matchRequestRepository.findByUserIdAndStatusForUpdate("mover", MatchStatus.AWAITING_MOVE))
+                .thenReturn(List.of(req, other));
+        when(matchRequestRepository.transitionAwaitingMoveTo("req-1", MatchStatus.ACCEPTED)).thenReturn(1);
+        when(matchRequestRepository.transitionAwaitingMoveTo("req-2", MatchStatus.CANCELLED)).thenReturn(1);
+        when(userService.getCurrentUser("mover")).thenReturn(me);
+
+        matchService.confirmMove("mover", "req-1", new ConfirmMoveRequest("heir"));
+
+        InOrder order = inOrder(houseRepository, userRepository, houseMembershipService, matchRequestRepository);
+        order.verify(houseRepository).findByIdForUpdate("house-a");
+        order.verify(houseRepository).findByIdForUpdate("house-b");
+        order.verify(houseRepository).findByIdForUpdate("house-z");
+        order.verify(userRepository).findByIdForUpdate("mover");
+        order.verify(userRepository).findByHouseIdForUpdate("house-b");
+        order.verify(userRepository).findByHouseIdForUpdate("house-z");
+        order.verify(matchRequestRepository).findByUserIdAndStatusForUpdate("mover", MatchStatus.AWAITING_MOVE);
+        order.verify(houseMembershipService).leaveHouse("mover", "house-z", "heir");
+        order.verify(matchRequestRepository).transitionAwaitingMoveTo("req-1", MatchStatus.ACCEPTED);
+    }
+
+    @Test
+    void confirmMoveShouldThrowConflictWhenNewAwaitingMoveWasNotInLockedHouseSet() {
+        MatchRequest req = awaitingMove("req-1", "mover", "house-b");
+        MatchRequest arrived = awaitingMove("req-2", "mover", "house-a");
+        User mover = named("mover", "Mover", "house-z");
+
+        when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
+        when(userRepository.findById("mover")).thenReturn(Optional.of(mover));
+        when(matchRequestRepository.findByUserIdAndStatus("mover", MatchStatus.AWAITING_MOVE))
+                .thenReturn(List.of(req));
+        when(userRepository.findByIdForUpdate("mover")).thenReturn(Optional.of(mover));
+        when(userRepository.findByHouseIdForUpdate("house-b")).thenReturn(List.of(member("t-admin")));
+        when(matchRequestRepository.findByUserIdAndStatusForUpdate("mover", MatchStatus.AWAITING_MOVE))
+                .thenReturn(List.of(req, arrived));
+
+        ConflictException ex = assertThrows(ConflictException.class,
+                () -> matchService.confirmMove("mover", "req-1", null));
+        assertEquals("user reservations changed concurrently", ex.getMessage());
+        verify(houseRepository, never()).findByIdForUpdate("house-a");
+        verifyNoInteractions(houseMembershipService);
+        verify(matchRequestRepository, never()).transitionAwaitingMoveTo(any(), any());
+    }
+
+    @Test
+    void confirmMoveShouldThrowConflictWhenMoverHouseChangedConcurrentlyBeforeLock() {
+        MatchRequest req = awaitingMove("req-1", "mover", "house-new");
+        User moverBefore = named("mover", "Mover", "house-old");
+        User moverMovedElsewhere = named("mover", "Mover", "house-other");
+
+        when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
+        when(userRepository.findById("mover")).thenReturn(Optional.of(moverBefore));
+        when(userRepository.findByIdForUpdate("mover")).thenReturn(Optional.of(moverMovedElsewhere));
+        when(matchRequestRepository.findByUserIdAndStatus("mover", MatchStatus.AWAITING_MOVE))
+                .thenReturn(List.of(req));
+
+        ConflictException ex = assertThrows(ConflictException.class,
+                () -> matchService.confirmMove("mover", "req-1", null));
+        assertEquals("user house changed concurrently", ex.getMessage());
+        verifyNoInteractions(houseMembershipService);
+        verify(matchRequestRepository, never()).transitionAwaitingMoveTo(any(), any());
+    }
+
+    @Test
+    void confirmMoveShouldSkipLeaveHouseWhenMoverAlreadyLeftOldHouseBeforeLock() {
+        MatchRequest req = awaitingMove("req-1", "mover", "house-new");
+        User moverBefore = named("mover", "Mover", "house-old");
+        User moverAlreadyLeft = named("mover", "Mover", null);
+        User moverAfterAccept = named("mover", "Mover", null);
+        UserMeResponse me = mock(UserMeResponse.class);
+
+        when(matchRequestRepository.findById("req-1")).thenReturn(Optional.of(req));
+        when(userRepository.findById("mover")).thenReturn(Optional.of(moverBefore));
+        when(userRepository.findByIdForUpdate("mover"))
+                .thenReturn(Optional.of(moverAlreadyLeft), Optional.of(moverAfterAccept));
+        when(userRepository.findByHouseIdForUpdate("house-new")).thenReturn(List.of(member("t-admin")));
+        when(matchRequestRepository.findByUserIdAndStatus("mover", MatchStatus.AWAITING_MOVE))
+                .thenReturn(List.of(req));
+        when(matchRequestRepository.findByUserIdAndStatusForUpdate("mover", MatchStatus.AWAITING_MOVE))
+                .thenReturn(List.of(req));
+        when(matchRequestRepository.transitionAwaitingMoveTo("req-1", MatchStatus.ACCEPTED)).thenReturn(1);
+        when(userService.getCurrentUser("mover")).thenReturn(me);
+
+        UserMeResponse result = matchService.confirmMove("mover", "req-1", null);
+
+        assertSame(me, result);
+        verifyNoInteractions(houseMembershipService);
+        assertEquals("house-new", moverAfterAccept.getHouseId());
     }
 }

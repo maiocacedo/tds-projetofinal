@@ -114,6 +114,9 @@ public class HouseRemovalService {
 
     @Transactional
     public RemovalRequestResponse voteOnRemoval(String voterId, String houseId, String removalId, VoteRequestDto dto) {
+        // Global lock hierarchy: always lock houses(houseId) first before reading or writing
+        // votes, removal requests, or users (prevents AB-BA deadlock with leaveHouse and stale target reads).
+        House lockedHouse = houseRepository.findByIdForUpdate(houseId).orElse(null);
         houseAccessValidator.requireHouseMember(voterId, houseId);
         HouseRemovalRequest removal = removalRequestRepository.findByIdAndHouseId(removalId, houseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Removal request not found: " + removalId));
@@ -127,10 +130,11 @@ public class HouseRemovalService {
 
         VoteType voteType = VoteType.fromString(dto != null ? dto.getVote() : null);
 
-        House house = houseRepository.findById(houseId)
-                .orElseThrow(() -> new ResourceNotFoundException("House not found: " + houseId));
+        if (lockedHouse == null) {
+            throw new ResourceNotFoundException("House not found: " + houseId);
+        }
 
-        List<User> residents = userRepository.findByHouseIdOrderByIdAsc(houseId);
+        List<User> residents = userRepository.findByHouseIdForUpdate(houseId);
         List<User> eligibleResidents = residents.stream()
                 .filter(u -> !u.getId().equals(removal.getTargetUserId()))
                 .toList();
@@ -159,7 +163,7 @@ public class HouseRemovalService {
         int rejectCount = (int) eligibleVotes.stream().filter(v -> v.getVote() == VoteType.REJECT).count();
 
         VotingOutcome outcome = votingEvaluator.evaluate(
-                house.getVotingRule(), eligibleResidents.size(), approveCount, rejectCount);
+                lockedHouse.getVotingRule(), eligibleResidents.size(), approveCount, rejectCount);
 
         if (outcome == VotingOutcome.APPROVED) {
             if (removalRequestRepository.transitionStatusFromOpen(removalId, RemovalStatus.APPROVED, now) == 0) {
@@ -168,8 +172,8 @@ public class HouseRemovalService {
             removal.setStatus(RemovalStatus.APPROVED);
             removal.setResolvedAt(now);
 
-            // Bulk update cleared the persistence context: reload target before detaching.
-            User target = userRepository.findById(removal.getTargetUserId()).orElse(null);
+            // Bulk update cleared the persistence context; house lock is still held, so reload target under lock.
+            User target = userRepository.findByIdForUpdate(removal.getTargetUserId()).orElse(null);
             if (target != null && houseId.equals(target.getHouseId())) {
                 houseMembershipService.detachMember(target, houseId);
             }

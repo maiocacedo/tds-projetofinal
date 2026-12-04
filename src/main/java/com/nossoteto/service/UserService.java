@@ -74,9 +74,9 @@ public class UserService {
 
     @Transactional
     public void acknowledgeWelcome(String userId) {
-        User user = houseAccessValidator.requireAuthenticatedUser(userId);
-        user.setPendingWelcome(false);
-        userRepository.save(user);
+        houseAccessValidator.requireAuthenticatedUser(userId);
+        // Column-only UPDATE: saving the loaded User entity could write back stale houseId/isHouseAdmin.
+        userRepository.clearPendingWelcome(userId);
     }
 
     @Transactional

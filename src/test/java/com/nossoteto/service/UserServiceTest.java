@@ -272,7 +272,7 @@ class UserServiceTest {
     }
 
     @Test
-    void acknowledgeWelcomeShouldClearPendingWelcomeAndSave() {
+    void acknowledgeWelcomeShouldClearPendingWelcomeWithColumnOnlyUpdate() {
         User user = new User();
         user.setId("user-1");
         user.setPendingWelcome(true);
@@ -280,7 +280,8 @@ class UserServiceTest {
 
         userService.acknowledgeWelcome("user-1");
 
-        assertFalse(user.getPendingWelcome());
-        verify(userRepository).save(user);
+        verify(houseAccessValidator).requireAuthenticatedUser("user-1");
+        verify(userRepository).clearPendingWelcome("user-1");
+        verify(userRepository, never()).save(any());
     }
 }

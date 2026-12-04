@@ -215,8 +215,16 @@ class MoveFlowIntegrationTest {
         approve(s.targetAdminId(), requestId);
         int historyBefore = count("SELECT COUNT(*) FROM residence_history WHERE user_id = ?", s.moverId());
 
-        // An unrelated overdue reservation: confirm-move expires it first (a real write, +1 vacancy)
-        // inside the same transaction, so the failed confirmation must undo that write too.
+        // A second valid reservation of the same mover must stay untouched when confirm-move fails.
+        String otherAdminId = registerUser("Admin Outra Casa Rollback");
+        String otherHouseId = createHouse(otherAdminId, "Casa Outra Rollback", 2);
+        String otherRequestId = requestMatch(s.moverId(), otherHouseId);
+        approve(otherAdminId, otherRequestId);
+        assertEquals(1, vacanciesOf(otherHouseId));
+
+        // An unrelated overdue reservation: expireOverdueMoves runs in an isolated REQUIRES_NEW
+        // transaction before confirm-move starts (avoiding cross-house locks/snapshots), so its
+        // expiry commits independently while the mover's failed confirm-move leaves their move intact.
         Scenario unrelated = scenario("Rollback Vizinho");
         String unrelatedRequestId = requestMatch(unrelated.moverId(), unrelated.targetHouseId());
         approve(unrelated.targetAdminId(), unrelatedRequestId);
@@ -228,14 +236,20 @@ class MoveFlowIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("new admin required"));
 
-        assertEquals("AWAITING_MOVE", statusOf(unrelatedRequestId), "the expiry write must be rolled back");
-        assertEquals(1, vacanciesOf(unrelated.targetHouseId()), "the returned vacancy must be rolled back");
+        assertEquals("EXPIRED", statusOf(unrelatedRequestId),
+                "unrelated overdue expiry commits in its own REQUIRES_NEW transaction");
+        assertEquals(2, vacanciesOf(unrelated.targetHouseId()),
+                "unrelated overdue vacancy is returned in its isolated transaction");
 
         assertEquals(s.oldHouseId(), houseOf(s.moverId()));
         assertTrue(isAdmin(s.moverId()));
         assertFalse(isAdmin(s.heirId()));
         assertEquals("AWAITING_MOVE", statusOf(requestId));
         assertEquals(1, vacanciesOf(s.targetHouseId()));
+        assertEquals("AWAITING_MOVE", statusOf(otherRequestId),
+                "the mover's other valid reservation must not be cancelled when confirm-move fails");
+        assertEquals(1, vacanciesOf(otherHouseId),
+                "the mover's other valid reservation must keep its reserved vacancy");
         assertEquals(0, count("SELECT COUNT(*) FROM users WHERE house_id = ? AND id = ?",
                 s.targetHouseId(), s.moverId()));
         assertEquals(historyBefore, count("SELECT COUNT(*) FROM residence_history WHERE user_id = ?", s.moverId()));
