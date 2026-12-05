@@ -29,6 +29,9 @@ import java.util.List;
 @RequestMapping("/api/houses/{houseId}/expenses")
 public class ExpenseController {
 
+    private static final String READ = "hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_read')";
+    private static final String WRITE = "hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_write')";
+
     private final ExpenseService expenseService;
     private final ExpenseRecurrenceService expenseRecurrenceService;
 
@@ -38,7 +41,7 @@ public class ExpenseController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_write')")
+    @PreAuthorize(WRITE)
     public ResponseEntity<ExpenseResponse> createExpense(
             Authentication authentication,
             @PathVariable String houseId,
@@ -49,7 +52,7 @@ public class ExpenseController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_read')")
+    @PreAuthorize(READ)
     public ResponseEntity<List<ExpenseResponse>> listExpenses(
             Authentication authentication,
             @PathVariable String houseId) {
@@ -58,7 +61,7 @@ public class ExpenseController {
     }
 
     @GetMapping("/summary")
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_read')")
+    @PreAuthorize(READ)
     public ResponseEntity<ExpenseSummaryResponse> getSummary(
             Authentication authentication,
             @PathVariable String houseId) {
@@ -67,7 +70,7 @@ public class ExpenseController {
     }
 
     @PutMapping("/{expenseId}")
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_write')")
+    @PreAuthorize(WRITE)
     public ResponseEntity<ExpenseResponse> updateExpense(
             Authentication authentication,
             @PathVariable String houseId,
@@ -78,7 +81,7 @@ public class ExpenseController {
     }
 
     @DeleteMapping("/{expenseId}")
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_write')")
+    @PreAuthorize(WRITE)
     public ResponseEntity<Void> deleteExpense(
             Authentication authentication,
             @PathVariable String houseId,
@@ -89,7 +92,7 @@ public class ExpenseController {
     }
 
     @GetMapping("/{expenseId}/attachment")
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_read')")
+    @PreAuthorize(READ)
     public ResponseEntity<byte[]> getAttachment(
             Authentication authentication,
             @PathVariable String houseId,
@@ -102,7 +105,7 @@ public class ExpenseController {
     }
 
     @PostMapping("/{expenseId}/propose-split")
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_write')")
+    @PreAuthorize(WRITE)
     public ResponseEntity<ExpenseResponse> proposeCustomSplit(
             Authentication authentication,
             @PathVariable String houseId,
@@ -113,7 +116,7 @@ public class ExpenseController {
     }
 
     @PostMapping("/{expenseId}/vote-split")
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_write')")
+    @PreAuthorize(WRITE)
     public ResponseEntity<ExpenseResponse> voteOnCustomSplit(
             Authentication authentication,
             @PathVariable String houseId,
@@ -124,7 +127,7 @@ public class ExpenseController {
     }
 
     @PutMapping("/{expenseId}/pay")
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_write')")
+    @PreAuthorize(WRITE)
     public ResponseEntity<ExpenseResponse> markSplitAsPaid(
             Authentication authentication,
             @PathVariable String houseId,
@@ -134,7 +137,7 @@ public class ExpenseController {
     }
 
     @PutMapping("/{expenseId}/splits/{splitId}/confirm-received")
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_write')")
+    @PreAuthorize(WRITE)
     public ResponseEntity<ExpenseResponse> confirmReceived(
             Authentication authentication,
             @PathVariable String houseId,
@@ -145,7 +148,7 @@ public class ExpenseController {
     }
 
     @PutMapping("/{expenseId}/recurrence")
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_write')")
+    @PreAuthorize(WRITE)
     public ResponseEntity<ExpenseResponse> updateRecurrence(
             Authentication authentication,
             @PathVariable String houseId,
@@ -156,7 +159,7 @@ public class ExpenseController {
     }
 
     @PutMapping("/{expenseId}/splits/{splitId}/not-received")
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_EXPENSES') and hasAuthority('SCOPE_write')")
+    @PreAuthorize(WRITE)
     public ResponseEntity<ExpenseResponse> markNotReceived(
             Authentication authentication,
             @PathVariable String houseId,

@@ -368,8 +368,8 @@ npm run build
 ## Testando a API com o Postman
 
 1. Importe [`NossoTeto.postman_collection.json`](NossoTeto.postman_collection.json).
-2. Nas variáveis da collection, preencha **`adminPassword`** com o mesmo valor de `ADMIN_PASSWORD` do seu `.env`.
-3. Com a API rodando, execute a collection **na ordem** (Collection Runner). Os scripts salvam tokens e IDs automaticamente e usam o client público `nosso-teto-web` (`client_id` no corpo, sem secret).
+2. Prepare as variáveis do Postman e o banco de demonstração conforme o [roteiro do Vídeo 2](docs/apresentacao/video-2-testes-e-debug.md#preparar-o-ambiente).
+3. Execute os requests na [ordem por estado do roteiro](docs/apresentacao/video-2-testes-e-debug.md#ordem-de-gravação-e-preparação). A promoção de Ana em 3.5 exige o aceite em 4.4, e algumas requisições precisam de logins ou IDs preparados entre as etapas.
 
 | Pasta | Conteúdo |
 |---|---|
@@ -383,13 +383,7 @@ npm run build
 | 8 | Dashboard consolidado da casa |
 | 9 | Administração (`/api/admin/users`, `/api/admin/permissions`, substituição de permissões) e testes de segurança (refresh por cookie, 401/403, client mobile somente leitura, logout e revogação) |
 
-Também dá para rodar pela linha de comando com o [Newman](https://www.npmjs.com/package/newman):
-
-```bash
-npx newman run NossoTeto.postman_collection.json --env-var "adminPassword=<sua senha de admin>"
-```
-
-> Rode contra um banco **novo**: a collection cadastra e-mails fixos.
+> Use um banco de demonstração novo para cada ensaio completo. A coleção cadastra e-mails fixos.
 
 ---
 
