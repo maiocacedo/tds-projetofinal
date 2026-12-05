@@ -78,6 +78,8 @@ function showSlide(number) {
   }
   activeSlide = next;
   slide.dataset.direction = next >= previous ? 'forward' : 'backward';
+  slide.dataset.transition = [1, 20, 21, 22].includes(next) ? 'chapter' :
+    [3, 4, 7, 9, 17, 18].includes(next) ? 'rise' : 'glide';
   slide.classList.remove('entering');
   void slide.offsetWidth;
   slide.classList.add('entering');
@@ -96,8 +98,10 @@ function showSlide(number) {
 
 function replaySlide() {
   const slide = slides[activeSlide - 1];
+  slide.classList.remove('entering');
   slide.classList.remove('replay');
   void slide.offsetWidth;
+  slide.classList.add('entering');
   slide.classList.add('replay');
 }
 
