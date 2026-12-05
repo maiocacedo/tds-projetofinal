@@ -51,6 +51,40 @@ button { cursor: pointer; }
 .slide.entering[data-direction="backward"]:not([hidden]) { animation-name:nt-jelly-glide-back; }
 .slide.entering[data-transition="rise"]:not([hidden]) { animation-name:nt-jelly-rise; }
 .slide.entering[data-transition="chapter"]:not([hidden]) { animation-name:nt-jelly-chapter; }
+.slide.entering[data-transition="slingshot"]:not([hidden]) {
+  z-index:1;
+  animation:nt-slingshot-in .95s cubic-bezier(.2,.75,.25,1) both;
+}
+.slide.entering[data-transition="slingshot"][data-direction="backward"]:not([hidden]) { animation-name:nt-slingshot-in-back; }
+.slide.slingshot-out {
+  z-index:2; pointer-events:none;
+  animation:nt-slingshot-out .95s cubic-bezier(.55,0,.65,1) both;
+}
+.slide.slingshot-out[data-direction="backward"] { animation-name:nt-slingshot-out-back; }
+@keyframes nt-slingshot-in {
+  0%, 16% { transform:translateX(105%) scaleX(.78) skewY(-2deg); border-radius:35% 0 0 35%; }
+  57% { transform:translateX(-3%) scaleX(1.055) skewY(.5deg); border-radius:8% 0 0 8%; }
+  76% { transform:translateX(1%) scaleX(.985); border-radius:2%; }
+  100% { transform:none; border-radius:0; }
+}
+@keyframes nt-slingshot-in-back {
+  0%, 16% { transform:translateX(-105%) scaleX(.78) skewY(2deg); border-radius:0 35% 35% 0; }
+  57% { transform:translateX(3%) scaleX(1.055) skewY(-.5deg); border-radius:0 8% 8% 0; }
+  76% { transform:translateX(-1%) scaleX(.985); border-radius:2%; }
+  100% { transform:none; border-radius:0; }
+}
+@keyframes nt-slingshot-out {
+  0% { transform:none; border-radius:0; }
+  16% { transform:translateX(2%) scaleX(.97); border-radius:0 8% 8% 0; }
+  59% { transform:translateX(-110%) scaleX(1.16) skewY(2deg); border-radius:0 38% 38% 0; }
+  100% { transform:translateX(-125%) scaleX(1.05); visibility:hidden; }
+}
+@keyframes nt-slingshot-out-back {
+  0% { transform:none; border-radius:0; }
+  16% { transform:translateX(-2%) scaleX(.97); border-radius:8% 0 0 8%; }
+  59% { transform:translateX(110%) scaleX(1.16) skewY(-2deg); border-radius:38% 0 0 38%; }
+  100% { transform:translateX(125%) scaleX(1.05); visibility:hidden; }
+}
 .slide.entering:not([hidden]) .page > *,
 .slide.entering:not([hidden]) .running,
 .slide.entering:not([hidden]) .cover-copy,

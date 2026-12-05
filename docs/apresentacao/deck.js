@@ -5,6 +5,7 @@ const slides = [...deck.querySelectorAll('.slide')];
 const progress = deck.querySelector('progress');
 const groups = [...deck.querySelectorAll('[role="radiogroup"]')];
 let activeSlide = 1;
+let outgoingSlide = null;
 
 const notes = [
   { time:'0:20', speech:'“Este é o Nosso Teto, uma aplicação para aproximar pessoas e organizar a vida numa moradia compartilhada.” Apresente seu nome, o curso e o ano. Explique que o produto começa antes da mudança e continua no cotidiano da casa.', points:['Olhe para a câmera antes de começar.','Deixe a casinha assentar e conclua a frase antes de avançar.'], next:'Apresente a situação concreta que motivou o produto.' },
@@ -73,12 +74,36 @@ function showSlide(number) {
   const next = Math.max(1, Math.min(slides.length, number));
   const previous = activeSlide;
   const slide = slides[next - 1];
+  const sectionStarts = [3, 6, 9, 13, 17, 21, 22];
+  const changesSection = next !== previous && sectionStarts.some(start =>
+    Math.min(previous, next) < start && Math.max(previous, next) >= start
+  );
+  outgoingSlide?.remove();
+  outgoingSlide = null;
+  if (changesSection && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    outgoingSlide = slides[previous - 1].cloneNode(true);
+    outgoingSlide.removeAttribute('id');
+    outgoingSlide.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
+    outgoingSlide.setAttribute('aria-hidden', 'true');
+    outgoingSlide.inert = true;
+    outgoingSlide.classList.remove('entering', 'replay');
+    outgoingSlide.classList.add('slingshot-out');
+    outgoingSlide.dataset.direction = next > previous ? 'forward' : 'backward';
+    deck.insertBefore(outgoingSlide, slide);
+    const clone = outgoingSlide;
+    clone.addEventListener('animationend', event => {
+      if (event.target === clone) {
+        clone.remove();
+        if (outgoingSlide === clone) outgoingSlide = null;
+      }
+    });
+  }
   if (next !== activeSlide && slides[activeSlide - 1].contains(document.activeElement)) {
     deck.focus({ preventScroll: true });
   }
   activeSlide = next;
   slide.dataset.direction = next >= previous ? 'forward' : 'backward';
-  slide.dataset.transition = [1, 20, 21, 22].includes(next) ? 'chapter' :
+  slide.dataset.transition = changesSection ? 'slingshot' : [1, 20, 21, 22].includes(next) ? 'chapter' :
     [3, 4, 7, 9, 17, 18].includes(next) ? 'rise' : 'glide';
   slide.classList.remove('entering');
   void slide.offsetWidth;
