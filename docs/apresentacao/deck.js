@@ -34,7 +34,6 @@ const notes = [
 const notesPanel = document.querySelector('#presenter-notes');
 const notesTitle = document.querySelector('#notes-title');
 const notesContent = document.querySelector('#notes-content');
-const notesButton = document.querySelector('#notes-toggle');
 
 function renderNotes() {
   notesTitle.textContent = 'Slide ' + activeSlide + ' · ' + slides[activeSlide - 1].querySelector('h1,h2').textContent;
@@ -44,7 +43,6 @@ function renderNotes() {
 function toggleNotes(force) {
   const open = typeof force === 'boolean' ? force : notesPanel.hidden;
   notesPanel.hidden = !open;
-  notesButton.setAttribute('aria-expanded', String(open));
   if (open) renderNotes();
 }
 
@@ -67,6 +65,8 @@ function showSlide(number) {
   slides.forEach(item => { item.hidden = item !== slide; });
   progress.value = next;
   document.querySelector('#slide-index').value = String(next);
+  const fragment = '#slide-' + next;
+  if (location.hash !== fragment) history.replaceState(null, '', fragment);
   const title = slide.querySelector('h1,h2').textContent;
   document.title = title + ' · Nosso Teto';
   document.querySelector('#announcement').textContent = 'Slide ' + next + ' de ' + slides.length + '. ' + title;
@@ -153,8 +153,6 @@ document.querySelector('#slide-index').addEventListener('change', event => {
   else event.currentTarget.value = String(activeSlide);
 });
 document.querySelector('#replay').addEventListener('click', replaySlide);
-notesButton.addEventListener('click', () => toggleNotes());
-document.querySelector('#notes-close').addEventListener('click', () => toggleNotes(false));
 
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
@@ -174,4 +172,10 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !notesPanel.hidden) toggleNotes(false);
 });
 
-showSlide(1);
+window.addEventListener('hashchange', () => {
+  const match = location.hash.match(/^#slide-(\d+)$/);
+  if (match) showSlide(Number(match[1]));
+});
+
+const initialSlide = Number(location.hash.match(/^#slide-(\d+)$/)?.[1] ?? 1);
+showSlide(initialSlide);
