@@ -16,9 +16,11 @@ Quem já mora junto pode usar só a parte de gestão.
 - [Funcionalidades](#funcionalidades)
 - [Stack](#stack)
 - [Arquitetura](#arquitetura)
-- [Segurança](#segurança)
+- [Autenticação e segurança](#autenticação-e-segurança)
 - [Principais decisões](#principais-decisões)
 - [Como executar](#como-executar)
+  - [Banco de dados](#banco-de-dados)
+  - [Usuário e senha iniciais](#usuário-e-senha-iniciais)
 - [Testes e CI](#testes-e-ci)
 - [Testando a API com o Postman](#testando-a-api-com-o-postman)
 - [Estrutura do projeto](#estrutura-do-projeto)
@@ -57,7 +59,7 @@ A lista completa de rotas, payloads, erros e matriz de permissões está em [`do
 | Testes (API) | JUnit 5, Mockito, MockMvc, spring-security-test, H2 (modo MySQL) |
 | Qualidade (API) | JaCoCo (gate de 80% de linhas), Checkstyle (Google, modo aviso) |
 | Frontend (`web/`) | Node 22 LTS (`.nvmrc`), Vite 6, React 19, TypeScript 5, Tailwind CSS v4, Radix UI, React Router 7, TanStack Query v5, TanStack Table v8, React Hook Form + Zod |
-| Testes (Web) | Vitest, Testing Library, MSW (offline/testes) |
+| Testes (Web) | Vitest, Testing Library, MSW (offline/testes), Playwright (E2E) |
 | CI | GitHub Actions |
 | Testes de API | Postman (collection versionada no repositório) |
 
@@ -100,9 +102,11 @@ O banco evolui por migrations Flyway em `src/main/resources/db/migration`:
 
 ---
 
-## Segurança
+## Autenticação e segurança
 
-A segurança tem **duas camadas de autorização**, que operam juntas:
+A API autentica com **OAuth 2 + token JWT**: o cliente obtém um *access token* em `POST /oauth/token` e o envia em `Authorization: Bearer <token>`. Como alternativa, o profile `basic-security` aceita **HTTP Basic** (veja [Alternativa: profile Basic Auth](#alternativa-profile-basic-auth)).
+
+A autorização tem **duas camadas**, que operam juntas:
 
 1. **O que você pode fazer.** Permissões globais no banco combinadas com o *scope* do token. Cada endpoint exige a permissão do módulo e `SCOPE_read` ou `SCOPE_write` (ações pessoais essenciais como `leave`, `welcome-ack`, `confirm-move`, `decline-move` e `removals/{r}/vote` exigem apenas `SCOPE_write`):
    ```java
@@ -170,11 +174,34 @@ A matriz completa de permissões por endpoint está em [`docs/api-routes.md`](do
 - **Node.js 22 LTS** (`node -v`, versão fixada em [`.nvmrc`](.nvmrc)) — para rodar o frontend em `web/`
 - **MySQL 8** rodando em `localhost:3306`. O banco `nossoteto_db` é criado automaticamente.
 
-Não tem MySQL instalado? Suba um com Docker:
+### Banco de dados
+
+A API usa **MySQL 8**. Não é preciso criar tabelas nem rodar scripts à mão:
+
+| Item | Configuração |
+|---|---|
+| Conexão | `jdbc:mysql://localhost:3306/nossoteto_db?createDatabaseIfNotExist=true` (em [`application.properties`](src/main/resources/application.properties)) |
+| Banco | `nossoteto_db`, criado automaticamente na primeira conexão |
+| Usuário / senha do MySQL | `root` / `root` por padrão |
+| Tabelas | Criadas pelo **Flyway** na primeira subida da API, com as migrations `V1` a `V13` de [`src/main/resources/db/migration`](src/main/resources/db/migration) |
+| Hibernate | `ddl-auto=validate`: só confere se as entidades batem com o schema, nunca altera tabelas |
+
+Não tem MySQL instalado? Suba um com Docker, já com o usuário `root` / `root`:
 
 ```bash
 docker run -d --name nossoteto-mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root mysql:8.0
 ```
+
+Se o seu MySQL usa outro usuário ou senha, acrescente ao `.env` (passo 2) as chaves do Spring, que têm prioridade sobre o `application.properties`:
+
+```properties
+spring.datasource.username=meu_usuario
+spring.datasource.password=minha_senha
+```
+
+Variáveis de ambiente do sistema com o mesmo nome também funcionam e têm prioridade sobre o `.env`.
+
+Os testes (`mvn verify`) não usam o MySQL: rodam em H2 em memória no modo MySQL, aplicando as mesmas migrations.
 
 ### 1. Clonar
 
@@ -232,13 +259,6 @@ JWT_SECRET=q3V0b2RlLXNlZ3JlZG8tYWxlYXRvcmlvLWNvbS1tYWlzLWRlLTMyLWJ5dGVzLWFxdWk=
 APP_CRYPTO_KEY=Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmE=
 ADMIN_PASSWORD=MinhaSenhaDeAdmin123
 ```
-
-> **MySQL com outro usuário/senha?** O padrão é `root` / `root`. Para mudar, acrescente ao `.env` as chaves do Spring, que têm prioridade sobre o `application.properties`:
-> ```properties
-> spring.datasource.username=meu_usuario
-> spring.datasource.password=minha_senha
-> ```
-> Variáveis de ambiente do sistema com o mesmo nome também funcionam e têm prioridade sobre o `.env`.
 
 ### 3. Rodar a API
 
@@ -335,6 +355,17 @@ mvn spring-boot:run -Dspring-boot.run.profiles=basic-security
 curl http://localhost:8080/api/users/me -u ana@exemplo.com:senha12345
 ```
 
+### Usuário e senha iniciais
+
+O sistema não tem senha padrão de fábrica. A única conta criada automaticamente é a do admin da plataforma, e só quando `ADMIN_PASSWORD` está no `.env`:
+
+| Conta | E-mail | Senha | Como é criada |
+|---|---|---|---|
+| Admin da plataforma | `admin@nossoteto.local` (ou o valor de `ADMIN_EMAIL`) | O valor de `ADMIN_PASSWORD` no `.env` (no exemplo acima, `MinhaSenhaDeAdmin123`) | Na primeira subida da API. Recebe as 9 permissões, incluindo `ROLE_ADMIN_USERS`, que libera a área `/admin/usuarios`. |
+| Moradores | Os que você cadastrar | A escolhida no cadastro (mínimo de 8 caracteres) | Pela tela **Criar conta** do frontend ou por `POST /api/auth/register`. Recebem 8 permissões (todas menos a de administração). |
+
+Na API com H2 do perfil `e2e` (veja [Testando a API com o Postman](#testando-a-api-com-o-postman)), o admin é `admin@e2e.local` com a senha `admin-e2e-pass`.
+
 ---
 
 ## Testes e CI
@@ -361,15 +392,45 @@ npm test
 npm run build
 ```
 
-**CI:** o workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda `mvn -B verify` com JDK 17 em todo push para `main` e em todo pull request, e publica os relatórios de cobertura e Checkstyle como artifacts. A branch `main` é protegida: só aceita merge com o check `build` verde.
+**CI:** o workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em todo push para `main` e em todo pull request, com três jobs: `build` (`mvn -B verify` com JDK 17, publicando os relatórios de cobertura e Checkstyle como artifacts), `web` (lint, typecheck, testes e build do frontend) e `e2e` (API em H2 + frontend, com os testes Playwright de ponta a ponta). A branch `main` é protegida: só aceita merge com o check `build` verde.
 
 ---
 
 ## Testando a API com o Postman
 
-1. Importe [`NossoTeto.postman_collection.json`](NossoTeto.postman_collection.json).
-2. Prepare as variáveis do Postman e o banco de demonstração conforme o [roteiro do Vídeo 2](docs/apresentacao/video-2-testes-e-debug.md#preparar-o-ambiente).
-3. Execute os requests na [ordem por estado do roteiro](docs/apresentacao/video-2-testes-e-debug.md#ordem-de-gravação-e-preparação). A promoção de Ana em 3.5 exige o aceite em 4.4, e algumas requisições precisam de logins ou IDs preparados entre as etapas.
+1. Importe [`NossoTeto.postman_collection.json`](NossoTeto.postman_collection.json). A coleção tem 74 requisições em 9 pastas, e os scripts de teste salvam tokens e IDs nas variáveis da coleção.
+2. Suba a API em um **banco limpo**, porque a coleção cadastra usuários com e-mails fixos (`caio@nossoteto.com` e `ana@nossoteto.com`). Para as requisições 1.5 e 1.6 (recuperação de senha), ligue `DEMO_PASSWORD_RESET=true`.
+3. Confira as variáveis da coleção. Os padrões já servem para a API local com MySQL:
+
+   | Variável | Valor |
+   |---|---|
+   | `baseUrl` | `http://localhost:8080` |
+   | `clientId` | `nosso-teto-web` |
+   | `mobileClientId` / `mobileClientSecret` | `nosso-teto-mobile` / `mobile-dev-secret` (ou o valor de `MOBILE_CLIENT_SECRET`) |
+   | `adminEmail` / `adminPassword` | `admin@nossoteto.local` / o valor de `ADMIN_PASSWORD` do `.env` |
+
+4. Execute as pastas em ordem, levando em conta as dependências de estado abaixo.
+   - **Pasta 2:** rode 2.5 (`welcome-ack`) antes de 4.5 (`cancel-others`), porque cancelar os outros pedidos também limpa as boas-vindas.
+   - **Pasta 3:**
+     - 3.5–3.9 exigem que Ana já seja moradora, ou seja, que 4.1–4.4 já tenham rodado. Antes disso, o serviço responde 404.
+     - Deixe 3.10 (`leave`) para o final: Caio sai da casa e Ana herda a administração.
+   - **Pasta 4:** a mudança de casa (4.7–4.9) precisa de outra casa com vaga e de um pedido aprovado pelo admin dela. Cada ação consome a própria reserva de 72 h.
+   - **Pasta 5:** em 5.1, use como `dueDate` a data de amanhã (`YYYY-MM-DD`).
+   - **Pasta 9:** quatro requisições falham de propósito. São os testes de segurança:
+     - 9.2 responde **401**;
+     - 9.4 responde **403** (o client mobile é somente leitura);
+     - 9.5 responde **400**;
+     - 9.6 responde **401**.
+
+Para não usar o MySQL local, a API também sobe com H2 em memória pelo perfil `e2e`. O banco some quando a API para, então cada execução começa limpa. No PowerShell, a partir da raiz:
+
+```powershell
+$db = 'jdbc:h2:mem:nossoteto_postman;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE'
+$h2Args = "--spring.datasource.url=$db --spring.datasource.driver-class-name=org.h2.Driver --spring.datasource.username=sa --spring.datasource.password= --spring.flyway.url=$db --spring.flyway.user=sa --spring.flyway.password= --app.auth.demo-password-reset=true"
+mvn -B -Pe2e spring-boot:run '-Dspring-boot.run.profiles=e2e' "-Dspring-boot.run.arguments=$h2Args"
+```
+
+Nesse modo, use `mobileClientSecret=mobile-e2e-secret`, `adminEmail=admin@e2e.local` e `adminPassword=admin-e2e-pass`, definidos em [`src/e2e/resources/application-e2e.properties`](src/e2e/resources/application-e2e.properties).
 
 | Pasta | Conteúdo |
 |---|---|
@@ -382,8 +443,6 @@ npm run build
 | 7 | Mercado: criar, listar, editar, excluir, `assign`/`unassign`, `purchase` e `unpurchase` |
 | 8 | Dashboard consolidado da casa |
 | 9 | Administração (`/api/admin/users`, `/api/admin/permissions`, substituição de permissões) e testes de segurança (refresh por cookie, 401/403, client mobile somente leitura, logout e revogação) |
-
-> Use um banco de demonstração novo para cada ensaio completo. A coleção cadastra e-mails fixos.
 
 ---
 
