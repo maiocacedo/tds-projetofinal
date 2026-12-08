@@ -203,6 +203,21 @@ Variáveis de ambiente do sistema com o mesmo nome também funcionam e têm prio
 
 Os testes (`mvn verify`) não usam o MySQL: rodam em H2 em memória no modo MySQL, aplicando as mesmas migrations.
 
+#### Limpar o banco
+
+Para recomeçar do zero (por exemplo, antes de rodar a coleção do Postman de novo), apague o banco e deixe a API recriá-lo. ⚠️ **Isso apaga todos os dados.**
+
+1. Pare a API.
+2. Apague o banco, usando o usuário e a senha do seu MySQL:
+   ```bash
+   mysql -u root -p -e "DROP DATABASE nossoteto_db;"
+   ```
+   Se o MySQL roda no Docker, use `docker exec -it nossoteto-mysql mysql -uroot -p -e "DROP DATABASE nossoteto_db;"`. No Windows, se `mysql` não estiver no `PATH`, o executável fica em `C:\Program Files\MySQL\MySQL Server <versão>\bin\mysql.exe`. Também dá para rodar o `DROP DATABASE nossoteto_db;` pelo MySQL Workbench.
+3. Apague os comprovantes de despesas salvos em disco, que pertenciam ao banco antigo: a pasta `uploads/expenses/` (ignorada pelo Git).
+4. Suba a API de novo. O banco é recriado na primeira conexão, o Flyway cria as tabelas (`V1` a `V13`) e o admin volta a ser criado se `ADMIN_PASSWORD` estiver no `.env`.
+
+Na API com H2 do perfil `e2e` (veja [Testando a API com o Postman](#testando-a-api-com-o-postman)), basta parar e subir a API: o banco fica só em memória.
+
 ### 1. Clonar
 
 ```bash
@@ -399,7 +414,7 @@ npm run build
 ## Testando a API com o Postman
 
 1. Importe [`NossoTeto.postman_collection.json`](NossoTeto.postman_collection.json). A coleção tem 74 requisições em 9 pastas, e os scripts de teste salvam tokens e IDs nas variáveis da coleção.
-2. Suba a API em um **banco limpo**, porque a coleção cadastra usuários com e-mails fixos (`caio@nossoteto.com` e `ana@nossoteto.com`). Para as requisições 1.5 e 1.6 (recuperação de senha), ligue `DEMO_PASSWORD_RESET=true`.
+2. Suba a API em um **banco limpo**, porque a coleção cadastra usuários com e-mails fixos (`caio@nossoteto.com` e `ana@nossoteto.com`). Para rodar de novo, [limpe o banco](#limpar-o-banco) e, no Postman, apague os valores atuais das variáveis (`token`, `houseId`, `matchRequestId`…) e os cookies de `localhost`. Para as requisições 1.5 e 1.6 (recuperação de senha), ligue `DEMO_PASSWORD_RESET=true`.
 3. Confira as variáveis da coleção. Os padrões já servem para a API local com MySQL:
 
    | Variável | Valor |
